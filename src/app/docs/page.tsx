@@ -6,70 +6,71 @@ import { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Routinly vs. Official V5.1 | Schedule Verification Report',
   description:
-    'A verified constraint-by-constraint comparison between the Department of CSE Official Routine V5.1 (8 Nov 2026) and the Routinly CP-SAT solver.',
+    'A verified constraint-by-constraint and faculty-ergonomics comparison between Official Routine V5.1 (8 Nov 2026) and Routinly v1.6 Ergonomic LNS.',
 };
 
 const HEADLINE_METRICS = [
   {
     value: '0',
     label: 'Hard Constraint Violations',
-    baseline: '93 errors in Official V5.1',
-    detail: 'All 15 hard checks pass cleanly in verify_schedule.py across 1,637 scheduled events.',
+    baseline: '77 errors logged in Official V5.1',
+    detail: 'All 15 hard checks pass cleanly in verify_schedule.py across all 1,637 scheduled events.',
   },
   {
-    value: '0',
-    label: 'Student Overload Days',
-    baseline: '6 subsection-days ≥ 5 slots in V5.1',
-    detail: 'No individual subsection (e.g. 66_O1, 66_O2) attends more than 4 slots (6 hours) in a single day.',
+    value: '0%',
+    label: 'Senior Faculty Fatigue & No-Lunch Days',
+    baseline: '5 ≥3-consec & 7 no-lunch days in V5.1',
+    detail: '0/87 consecutive ≥3-slot days (max 2) and 0/87 missed lunch breaks across all 26 active priority faculty.',
+  },
+  {
+    value: '-80.3%',
+    label: 'Faculty ≥3-Consecutive Days (All)',
+    baseline: '132 (16.8%) in V5.1 · 161 no-lunch days',
+    detail: 'Cuts ≥3-consec teacher-days to 26 (3.2%) and no-lunch days to 49 (6.1%) across all 194 faculty.',
+  },
+  {
+    value: '54.0%',
+    label: 'Split-Lab (C1, C2) Same-Day Sync',
+    baseline: '38.9% (6 sandwiches) in Official V5.1',
+    detail: '81/150 paired labs synced on the same day (79 same room), including 27 exact C1–Theory–C2 sandwiches.',
+  },
+  {
+    value: '81.6%',
+    label: 'Senior Faculty Single-Room Days',
+    baseline: '48.8% (3.58 theory rooms/wk) in V5.1',
+    detail: 'Priority faculty stay in 1 room all day 81.6% of days and average 2.23 distinct theory rooms/week.',
   },
   {
     value: '100%',
     label: 'Subsections on ≤ 4-Day Weeks',
-    baseline: '80.2% (219 / 273) in Official V5.1',
-    detail: 'All 275 subsections attend ≤ 4 days/week (54 subsections attend 5 days in V5.1).',
-  },
-  {
-    value: '-28.4%',
-    label: 'Regular Teacher Idle Gaps',
-    baseline: '429 regular (505 all) units in V5.1',
-    detail: 'Drops to 307 regular (391 all) gap units while honoring 100% of regular off-days.',
-  },
-  {
-    value: '-58.3%',
-    label: '3+ Floor Jumps (KT)',
-    baseline: '175 jumps (1.42 avg) in V5.1',
-    detail: 'Reduced to 73 jumps (0.57 avg), with 662 same-floor back-to-back transitions.',
-  },
-  {
-    value: '0',
-    label: '6-Day Faculty Schedules',
-    baseline: '1 teacher on all 6 days in V5.1',
-    detail: 'Every faculty member gets at least one full day off, with Sat+Thu splits cut 22 → 8.',
+    baseline: '80.4% (222 / 276) & 6 overloads in V5.1',
+    detail: 'All 276 subsections attend ≤ 4 days/week with 0 daily overloads (≥5 slots) and -42.6% non-lunch gap days.',
   },
 ];
 
 const COMPARISON_ROWS = [
   { metric: 'Scheduled Events', v51: '1,629', routinly: '1,637', status: 'neutral' },
-  { metric: 'Room Double-Bookings', v51: '0', routinly: '0', status: 'neutral' },
-  { metric: 'Teacher Double-Bookings', v51: '0', routinly: '0', status: 'neutral' },
-  { metric: 'Section / Group Overlaps', v51: '0', routinly: '0', status: 'neutral' },
-  { metric: 'KT ↔ ANX1 Transit Violations (verify_schedule)', v51: '82', routinly: '0', status: 'improved' },
-  { metric: 'Teacher Explicit Off-Day Violations', v51: '22', routinly: '0', status: 'improved' },
+  { metric: 'Room / Teacher / Section Overlaps', v51: '0', routinly: '0', status: 'neutral' },
+  { metric: 'KT ↔ ANX1 Transit Violations (verify_schedule)', v51: '77', routinly: '0', status: 'improved' },
+  { metric: 'Teacher Explicit Off-Day Violations', v51: '18', routinly: '0', status: 'improved' },
   { metric: 'ANX1 Exclusivity Violations', v51: '6', routinly: '0', status: 'improved' },
-  { metric: 'Theory in Basement Labs (G1-001..022 / CTBA-01)', v51: '4', routinly: '0', status: 'improved' },
   { metric: 'CSE112 Meeting Rule Violations', v51: '4', routinly: '0', status: 'improved' },
-  { metric: 'Room Capacity vs. Group Size Violations', v51: '3', routinly: '0', status: 'improved' },
-  { metric: 'Same Course Twice in One Day', v51: '2', routinly: '0', status: 'improved' },
-  { metric: 'Required Weekly Meetings Mismatches', v51: '8', routinly: '0', status: 'improved' },
-  { metric: 'Subsection Student Gap Units (Lab 1 + Lab 2, metrics.py)', v51: '651', routinly: '618', status: 'improved' },
-  { metric: 'Parent Section Union Gaps (metrics.py)', v51: '375', routinly: '322', status: 'improved' },
-  { metric: 'Teacher Idle Gap Units (All / Regular)', v51: '505 / 429', routinly: '391 / 307', status: 'improved' },
-  { metric: 'Subsections Attending ≤ 4 Days / Week', v51: '219 / 273 (80.2%)', routinly: '275 / 275 (100.0%)', status: 'improved' },
-  { metric: 'Subsections Attending 5 Days / Week', v51: '54', routinly: '0', status: 'improved' },
-  { metric: 'Subsection-Days ≥ 5 Slots', v51: '6', routinly: '0', status: 'improved' },
-  { metric: 'Teachers Active Both Sat & Thu', v51: '22 / 195', routinly: '8 / 194', status: 'improved' },
-  { metric: 'Teachers With No Day Off (6 Days)', v51: '1 / 195', routinly: '0 / 194', status: 'improved' },
-  { metric: 'KT 3+ Floor Jumps (metrics.py)', v51: '175 (1.42 avg)', routinly: '73 (0.57 avg)', status: 'improved' },
+  { metric: 'Room Capacity / Basement Theory Violations', v51: '1 / 1', routinly: '0 / 0', status: 'improved' },
+  { metric: 'Same Course Twice / Weekly Meeting Mismatches', v51: '2 / 8', routinly: '0 / 0', status: 'improved' },
+  { metric: 'Priority Faculty ≥3-Consec Days (26 Active)', v51: '5 (6.2%)', routinly: '0 (0.0%)', status: 'improved' },
+  { metric: 'Priority Faculty No-Lunch Days (S3 & S4 Busy)', v51: '7 (8.8%)', routinly: '0 (0.0%)', status: 'improved' },
+  { metric: 'Priority Faculty 1-Room Days / Theory Rooms/Wk', v51: '48.8% / 3.58', routinly: '81.6% / 2.23', status: 'improved' },
+  { metric: 'All Faculty ≥3-Consecutive Slot Days (≥4-Consec)', v51: '132 (57)', routinly: '26 (9)', status: 'improved' },
+  { metric: 'All Faculty No-Lunch Days / Labs Crossing Lunch', v51: '161 / 94', routinly: '49 / 36', status: 'improved' },
+  { metric: 'All Faculty 1-Room Teacher-Days (Theory Rooms/Wk)', v51: '39.5% (5.11)', routinly: '65.5% (4.07)', status: 'improved' },
+  { metric: 'Paired Split-Lab (C1, C2) Same-Day (Same Room)', v51: '56 (41) / 144', routinly: '81 (79) / 150', status: 'improved' },
+  { metric: 'Exact C1–Theory–C2 Sandwiches (Window-A)', v51: '6 (6)', routinly: '27 (18)', status: 'improved' },
+  { metric: 'Subsections Attending ≤ 4 Days / Week', v51: '222 / 276 (80.4%)', routinly: '276 / 276 (100.0%)', status: 'improved' },
+  { metric: 'Subsection-Days ≥ 5 Slots (Overload Days)', v51: '6', routinly: '0', status: 'improved' },
+  { metric: 'Non-Lunch Awkward Gap Subsection-Days', v51: '162', routinly: '93', status: 'improved' },
+  { metric: 'Subsection Gap Units (C1+C2, Lunch Window {S3,S4})', v51: '651 (437 lunch)', routinly: '864 (557 lunch)', status: 'neutral' },
+  { metric: 'Teachers Active Both Sat & Thu / 6-Day Schedules', v51: '22 / 1 (of 195)', routinly: '7 / 0 (of 194)', status: 'improved' },
+  { metric: 'KT 3+ Floor Jumps (metrics.py)', v51: '175 (1.42 avg)', routinly: '66 (0.84 avg)', status: 'improved' },
 ];
 
 export default function DocsPage() {
@@ -100,7 +101,7 @@ export default function DocsPage() {
           <h1 className="mt-4 text-4xl font-semibold tracking-tight text-zinc-950 dark:text-white sm:text-6xl sm:leading-[1.05]">
             Zero hard errors.
             <br />
-            Zero overload days.
+            Teacher-first ergonomics.
           </h1>
           <p className="mt-6 text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
             An independent, constraint-by-constraint evaluation comparing the{' '}
@@ -109,9 +110,9 @@ export default function DocsPage() {
             </span>{' '}
             (8 November 2026, 1,629 events) against the{' '}
             <span className="font-medium text-zinc-950 dark:text-zinc-200">
-              Routinly v1.5
+              Routinly v1.6
             </span>{' '}
-            CP-SAT schedule (seed 2026, 1,637 events).
+            Ergonomic LNS schedule (seed 7, 1,637 events).
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -123,8 +124,9 @@ export default function DocsPage() {
               <ArrowUpRight className="h-4 w-4" />
             </Link>
             <span className="text-sm text-zinc-500 dark:text-zinc-400">
-              Audited by <code className="font-mono text-xs">verify_schedule.py</code> &amp;{' '}
-              <code className="font-mono text-xs">metrics.py</code>
+              Audited by <code className="font-mono text-xs">verify_schedule.py</code>,{' '}
+              <code className="font-mono text-xs">metrics.py</code> &amp;{' '}
+              <code className="font-mono text-xs">audit_faculty_ergonomics.py</code>
             </span>
           </div>
         </section>
@@ -183,7 +185,7 @@ export default function DocsPage() {
                     Official V5.1
                   </th>
                   <th className="px-6 py-4 text-right font-medium text-zinc-950 dark:text-white">
-                    Routinly v1.5
+                    Routinly v1.6
                   </th>
                 </tr>
               </thead>
@@ -221,14 +223,16 @@ export default function DocsPage() {
           <div className="grid grid-cols-1 gap-10 sm:grid-cols-2">
             <div>
               <h3 className="text-base font-semibold text-zinc-950 dark:text-white">
-                Two-Phase Optimization
+                Two-Phase CP-SAT &amp; Domain-Pinned Ergonomic LNS
               </h3>
               <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                Instead of placing courses greedily, Routinly compiles rooms,
-                faculty off-days, retake merges, subsection lab splits, and KT ↔ ANX1
-                transit buffers into a two-phase CP-SAT model—proving global
-                feasibility across all 1,637 classes before minimizing student gaps,
-                teacher idle time, and elevator transitions.
+                Routinly compiles rooms, faculty off-days, retake merges,
+                subsection lab splits, and KT ↔ ANX1 transit buffers into a
+                two-phase CP-SAT model, then refines slot &amp; room assignments
+                via structured Large Neighborhood Search—eliminating ≥3-slot
+                streaks and missed lunches for senior faculty, pairing (C1, C2)
+                labs into C1–Theory–C2 sandwiches, and pinning teachers to
+                consistent classrooms.
               </p>
             </div>
             <div>

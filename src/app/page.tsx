@@ -25,7 +25,7 @@ import { ClassEventOverride } from '@/types/events';
 import { WifiOff, RefreshCw } from 'lucide-react';
 
 const SYNCED_VERSION_KEY = 'diu_synced_routine_version';
-const CACHE_PREFIX = 'diu_cached_compare_v4';
+const CACHE_PREFIX = 'diu_cached_compare_v5';
 
 function purgeOldVersionCaches(activeVersion: string) {
   if (typeof window === 'undefined') return;
