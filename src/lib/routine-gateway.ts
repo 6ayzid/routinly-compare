@@ -13,6 +13,9 @@ interface UpstreamClassItem {
   time_slot: string;
   batch?: string;
   section?: string;
+  sub_section?: string | null;
+  subsection?: string | null;
+  sub?: string | null;
 }
 
 interface UpstreamApiResponse {
@@ -107,8 +110,8 @@ export interface UpstreamScheduleResult {
 const cache = new Map<string, { timestamp: number; data: RoutineClass[]; version: string }>();
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
-let lastKnownVersion = '4.1';
-let lastKnownUpdatedAt = '2026-10-02 09:28:00';
+let lastKnownVersion = '5.1';
+let lastKnownUpdatedAt = '07 Nov, 2026,  06:20 PM';
 let lastKnownSyncedAt = '';
 let lastVersionCheckTime = 0;
 const VERSION_CHECK_INTERVAL_MS = 5 * 60 * 1000; // Check for routine updates every 5 min
@@ -135,10 +138,17 @@ export async function checkAndInvalidateOnNewRoutineVersion(force = false): Prom
       const data = await res.json();
       if (data.success && data.version) {
         const upstreamVer = String(data.version).trim();
+        const upstreamSyncedAt = data.synced_at ? String(data.synced_at).trim() : '';
         if (data.updated_at) lastKnownUpdatedAt = String(data.updated_at).trim();
-        if (data.synced_at) lastKnownSyncedAt = String(data.synced_at).trim();
-        if (upstreamVer !== lastKnownVersion) {
-          console.info(`[Routine Gateway] Upstream routine version updated from ${lastKnownVersion} to ${upstreamVer}. Clearing schedule cache.`);
+
+        const versionChanged = upstreamVer !== lastKnownVersion;
+        const syncChanged = Boolean(upstreamSyncedAt && lastKnownSyncedAt && upstreamSyncedAt !== lastKnownSyncedAt);
+        if (upstreamSyncedAt) lastKnownSyncedAt = upstreamSyncedAt;
+
+        if (versionChanged || syncChanged) {
+          console.info(
+            `[Routine Gateway] Upstream routine updated (version: ${lastKnownVersion} -> ${upstreamVer}, synced_at: ${upstreamSyncedAt}). Clearing schedule cache.`
+          );
           cache.clear();
           lastKnownVersion = upstreamVer;
         }
@@ -349,11 +359,29 @@ export async function fetchLiveScheduleFromUpstream(
 
     const mappedClasses: RoutineClass[] = data.result.map((item, index) => {
       const codeMatch = item.course_code.match(
-        /^([A-Z0-9]+)\(([0-9]+)_([A-Za-z]+)([12])?\)/
+        /^([A-Z0-9]+)\(((?:[0-9]+|RE))_([A-Za-z]+?)(?:_?([12]))?\)/i
       );
 
-      const courseCode = codeMatch ? codeMatch[1] : item.course_code.split('(')[0].trim();
-      const subSection = codeMatch && codeMatch[4] ? (codeMatch[4] as '1' | '2') : null;
+      const courseCode = codeMatch
+        ? codeMatch[1].toUpperCase()
+        : item.course_code.split('(')[0].trim().toUpperCase();
+
+      const itemMeta = item as typeof item & { section?: string; batch?: string; course_title?: string };
+      const rawDirectSub = String(item.sub_section || item.subsection || item.sub || '').trim();
+      const directSubMatch = rawDirectSub.match(/([12])$/);
+      const batchOrSection = String(itemMeta.section || itemMeta.batch || '').trim().toUpperCase();
+      const batchSecSubMatch = batchOrSection.match(/^(?:(?:\d{2,3}|RE)_)?[A-Z]+_?([12])$/i);
+      const titleSubMatch = String(itemMeta.course_title || '').match(
+        /\((?:\d{2,3}|RE)_[A-Za-z]+_?([12])\)|\b(?:Lab|Group|Sub[\s-]*Section)[\s:-]*([12])\b/i
+      );
+
+      const resolvedSub =
+        (codeMatch && codeMatch[4]) ||
+        (directSubMatch && directSubMatch[1]) ||
+        (batchSecSubMatch && batchSecSubMatch[1]) ||
+        (titleSubMatch && (titleSubMatch[1] || titleSubMatch[2])) ||
+        null;
+      const subSection = resolvedSub === '1' || resolvedSub === '2' ? (resolvedSub as '1' | '2') : null;
 
       const [startRaw, endRaw] = item.time_slot.split('-');
       const startTime = parse12HourTime(startRaw || '08:30');

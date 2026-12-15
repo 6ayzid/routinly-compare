@@ -2,7 +2,7 @@ import { DayOfWeek, RoutineClass, ActiveRoutineTarget, FreeTimeSlot, SectionMeta
 import { timeToMinutes, formatTime12 } from './time-utils';
 import { TIMELINE_START_HOUR, TIMELINE_TOTAL_MINUTES } from './timeline-layout';
 import { getFacultyByCode } from '@/data/faculty';
-import { getSectionById } from '@/data/sections';
+import { getSectionById, splitSectionAndSubSection } from '@/data/sections';
 
 export const DAYS_ORDER: DayOfWeek[] = [
   'SATURDAY',
@@ -43,7 +43,7 @@ export function getTargetLabel(target: ActiveRoutineTarget | null | undefined): 
     };
   }
 
-  const subLabel = target.subSection !== 'all' ? ` • Lab ${target.subSection}` : '';
+  const subLabel = target.subSection !== 'all' ? ` • ${target.section.sectionLetter}${target.subSection}` : '';
   return {
     short: `${target.section.id}${subLabel}`,
     badge: target.section.id,
@@ -289,14 +289,15 @@ export function parseTargetParam(param: string | null | undefined): ActiveRoutin
     return { type: 'faculty', faculty: facultyHit };
   }
 
-  // Section with optional subsection e.g. "68_D", "68_D_1", or "68_D:1"
-  const secParts = raw.split(/[:_]/);
-  const secHit = getSectionById(raw) || (secParts.length >= 2 ? getSectionById(`${secParts[0]}_${secParts[1]}`) : null);
+  // Section with optional subsection e.g. "68_D", "68_D_1", "68_D1", "68_D:1", "RE_A"
+  const parsedSec = splitSectionAndSubSection(raw);
+  const secHit = getSectionById(parsedSec.sectionId) || getSectionById(raw);
   if (secHit) {
-    let sub: '1' | '2' | 'all' = 'all';
-    if (raw.endsWith(':1') || raw.endsWith('-1')) sub = '1';
-    if (raw.endsWith(':2') || raw.endsWith('-2')) sub = '2';
-    return { type: 'section', section: secHit, subSection: sub };
+    return {
+      type: 'section',
+      section: secHit,
+      subSection: parsedSec.subSection || 'all',
+    };
   }
 
   return null;

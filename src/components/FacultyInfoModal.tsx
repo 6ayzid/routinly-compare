@@ -9,7 +9,6 @@ import {
   Phone,
   ArrowLeftRight,
   CalendarDays,
-  Plus,
   ArrowLeft,
   User,
 } from 'lucide-react';
@@ -402,96 +401,81 @@ export function FacultyInfoModal({
             </div>
           </div>
 
-          {/* Action Row: Exactly the 3 requested buttons: Compare, Add Compare, and View */}
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 grid grid-cols-3 gap-2">
-            {/* 1. Compare */}
-            {(() => {
-              const isCurrentActive =
-                activeTarget?.type === 'faculty' &&
-                activeTarget.faculty.code.trim().toUpperCase() === currentFac.code.trim().toUpperCase();
-              const isCurrentSecondary =
-                compareState?.active &&
-                compareState.secondaryTarget?.type === 'faculty' &&
-                compareState.secondaryTarget.faculty.code.trim().toUpperCase() === currentFac.code.trim().toUpperCase();
+          {/* Action Row: View Routine (+ optional Compare when callback provided) */}
+          {(() => {
+            const hasCompare = Boolean(onCompareWithFaculty || onOpenComparePicker);
+            const isCurrentActive =
+              activeTarget?.type === 'faculty' &&
+              activeTarget.faculty.code.trim().toUpperCase() === currentFac.code.trim().toUpperCase();
+            const isCurrentSecondary =
+              compareState?.active &&
+              compareState.secondaryTarget?.type === 'faculty' &&
+              compareState.secondaryTarget.faculty.code.trim().toUpperCase() === currentFac.code.trim().toUpperCase();
 
-              if (isCurrentActive) {
-                return (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenComparePicker?.();
-                    }}
-                    title={`Compare ${currentFac.name} with another routine`}
-                    className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl text-xs font-mono font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer shadow-xs truncate"
-                  >
-                    <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">Compare...</span>
-                  </button>
-                );
-              }
+            return (
+              <div
+                className={`pt-2 border-t border-slate-100 dark:border-slate-800/80 grid gap-2 ${
+                  hasCompare ? 'grid-cols-2' : 'grid-cols-1'
+                }`}
+              >
+                {hasCompare && (
+                  isCurrentActive ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenComparePicker?.();
+                      }}
+                      title={`Compare ${currentFac.name} with another routine`}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 dark:border-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 transition-colors cursor-pointer shadow-xs truncate"
+                    >
+                      <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">Compare...</span>
+                    </button>
+                  ) : isCurrentSecondary ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenComparePicker?.();
+                      }}
+                      title="Already comparing with this faculty. Click to change compare target."
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-mono font-bold bg-emerald-700/80 hover:bg-emerald-600 text-white transition-colors cursor-pointer shadow-xs truncate"
+                    >
+                      <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">Comparing</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onCompareWithFaculty?.(currentFac);
+                      }}
+                      title={`Compare ${currentFac.name} with current routine`}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 dark:border-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 transition-colors cursor-pointer shadow-xs truncate"
+                    >
+                      <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">Compare</span>
+                    </button>
+                  )
+                )}
 
-              if (isCurrentSecondary) {
-                return (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenComparePicker?.();
-                    }}
-                    title="Already comparing with this faculty. Click to change compare target."
-                    className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl text-xs font-mono font-bold bg-emerald-700/80 hover:bg-emerald-600 text-white transition-colors cursor-pointer shadow-xs truncate"
-                  >
-                    <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">Comparing</span>
-                  </button>
-                );
-              }
-
-              return (
                 <button
                   type="button"
                   onClick={() => {
                     onClose();
-                    onCompareWithFaculty?.(currentFac);
+                    onNavigateToFaculty?.(currentFac);
                   }}
-                  title={`Compare ${currentFac.name} with current routine`}
-                  className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl text-xs font-mono font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer shadow-xs truncate"
+                  title="View full routine for this faculty"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-mono font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer shadow-xs truncate"
                 >
-                  <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">Compare</span>
+                  <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">View Routine</span>
                 </button>
-              );
-            })()}
-
-            {/* 2. Add Compare */}
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenComparePicker?.();
-              }}
-              title="Compare with another section or teacher routine"
-              className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 dark:border-slate-700 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors cursor-pointer shadow-xs truncate"
-            >
-              <Plus className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span className="truncate">Add</span>
-            </button>
-
-            {/* 3. View */}
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onNavigateToFaculty?.(currentFac);
-              }}
-              title="View full routine for this faculty"
-              className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 transition-colors cursor-pointer shadow-xs truncate"
-            >
-              <CalendarDays className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">View</span>
-            </button>
-          </div>
+              </div>
+            );
+          })()}
       </div>
     </div>
   );

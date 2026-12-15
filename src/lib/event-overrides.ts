@@ -1,4 +1,5 @@
 import { ClassEventOverride } from '@/types/events';
+import { normalizeParentSectionId } from '@/data/sections';
 import staticOverrides from '@/data/event-overrides.json';
 import { getRoutineGatewayUrl } from './gateway-config';
 import { robustFetch } from './robust-fetch';
@@ -14,7 +15,7 @@ import { getMidtermExamsForSection, getAllBatchMidtermOverrides } from '@/data/m
 export async function getEventOverridesForSection(
   sectionId: string
 ): Promise<ClassEventOverride[]> {
-  const normalizedSection = sectionId.toUpperCase().replace('-', '_');
+  const normalizedSection = normalizeParentSectionId(sectionId);
   const batchNumber = normalizedSection.split('_')[0];
   const midtermExams = getMidtermExamsForSection(normalizedSection);
 

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getScheduleWithMeta, getSection, getScheduleForFacultyWithMeta } from '@/lib/schedule';
+import { splitSectionAndSubSection } from '@/data/sections';
 
 function formatShortVersion(v?: string): string {
-  if (!v) return 'v4.1';
+  if (!v) return 'v5.1';
   const match = v.match(/\bv?([0-9]+(?:\.[0-9]+)?)\b/i);
   return match ? `v${match[1]}` : (v.toLowerCase().startsWith('v') ? v : `v${v}`);
 }
@@ -34,8 +35,11 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const sectionId = (url.searchParams.get('section') || '68_D').toUpperCase();
-  const subSection = (url.searchParams.get('sub') || 'all') as '1' | '2' | 'all';
+  const rawSectionParam = (url.searchParams.get('section') || '68_D').trim();
+  const parsed = splitSectionAndSubSection(rawSectionParam);
+  const sectionId = parsed.sectionId;
+  const explicitSub = url.searchParams.get('sub') as '1' | '2' | 'all' | null;
+  const subSection: '1' | '2' | 'all' = explicitSub || parsed.subSection || 'all';
 
   const sectionMeta = getSection(sectionId);
   if (!sectionMeta) {

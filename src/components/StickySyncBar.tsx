@@ -20,15 +20,12 @@ export function StickySyncBar({
   section,
   subSection,
   activeTarget,
-  compareState,
   hasSavedPreference = true,
   onOpenSectionPicker,
-  onOpenComparePicker,
   onOpenRoomFinder,
 }: StickySyncBarProps) {
   const isFaculty = activeTarget?.type === 'faculty';
   const faculty = isFaculty ? activeTarget.faculty : null;
-  const isComparing = Boolean(compareState?.active);
 
   return (
     <aside
@@ -36,8 +33,8 @@ export function StickySyncBar({
       className="fixed bottom-3 left-3 right-3 z-40 mx-auto max-w-lg print:hidden sm:hidden"
       style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom, 0.75rem))' }}
     >
-      <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white/95 p-1.5 px-3 shadow-xl backdrop-blur-md dark:border-slate-800/90 dark:bg-slate-950/95">
-        {/* Left: Active Section / Faculty Trigger (Search Box Style) */}
+      <div className="flex items-center justify-between gap-1.5 sm:gap-2 rounded-2xl border border-slate-200/90 bg-white/[0.97] p-1.5 px-2 sm:px-2.5 shadow-xl dark:border-slate-800/90 dark:bg-slate-950/[0.97]">
+        {/* Left: Rounded-Full Routine Search Pill */}
         <button
           type="button"
           onClick={onOpenSectionPicker}
@@ -45,66 +42,64 @@ export function StickySyncBar({
             !hasSavedPreference
               ? 'Search section or teacher'
               : isFaculty && faculty
-              ? `Search and change routine target, currently Faculty ${faculty.name} (${faculty.code})`
-              : `Search and change academic section, currently ${section?.displayName || 'section'}`
+              ? `Change routine, currently Faculty ${faculty.name} (${faculty.code})`
+              : `Change section, currently ${section?.displayName || 'section'}`
           }
-          className="flex items-center gap-2 rounded-xl border border-slate-200/90 bg-slate-100/90 hover:bg-slate-200/80 hover:border-emerald-500/40 dark:border-slate-800 dark:bg-slate-900/90 dark:hover:bg-slate-800 px-2.5 py-1.5 transition-all cursor-pointer text-left min-h-[38px] min-w-0 flex-1 group shadow-2xs"
+          className="flex items-center gap-2 rounded-full border border-slate-200/90 bg-slate-100/90 hover:bg-slate-200/90 hover:border-emerald-400/60 dark:border-slate-800/90 dark:bg-slate-900/90 dark:hover:bg-slate-800/90 px-2.5 h-9 transition-colors cursor-pointer text-left flex-1 min-w-0 group shadow-2xs"
         >
           <Search className="h-3.5 w-3.5 text-slate-400 group-hover:text-emerald-600 dark:text-slate-500 dark:group-hover:text-emerald-400 shrink-0 transition-colors" />
 
           <div className="flex items-center gap-1.5 font-mono truncate min-w-0 flex-1">
             {!hasSavedPreference ? (
-              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 font-sans truncate">
-                Search Section / Teacher...
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 font-sans truncate">
+                Search routine...
               </span>
             ) : isFaculty && faculty ? (
-              <div className="flex items-center gap-1 font-mono truncate">
-                <span className="rounded bg-emerald-50 border border-emerald-300 px-1.5 py-0.5 text-xs font-bold text-emerald-950 dark:bg-emerald-950/60 dark:border-emerald-600/50 dark:text-emerald-300">
+              <>
+                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white shadow-2xs shrink-0">
                   {faculty.code}
                 </span>
-                <span className="text-[10px] font-sans text-slate-400 dark:text-slate-500 hidden xs:inline">
-                  Faculty
+                <span className="text-xs font-sans font-medium text-slate-600 dark:text-slate-300 truncate">
+                  {faculty.name}
                 </span>
-              </div>
+              </>
             ) : (
-              <div className="flex items-center gap-1 font-mono truncate">
-                <span className="rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 text-xs font-bold text-slate-900 dark:text-white shadow-2xs">
+              <>
+                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white shadow-2xs shrink-0">
                   {section?.id || '—'}
                 </span>
-                {subSection !== 'all' && (
-                  <span className="rounded bg-emerald-100 border border-emerald-300 px-1 py-0.5 text-[10px] font-bold text-emerald-900 dark:bg-emerald-500/20 dark:border-emerald-500/30 dark:text-emerald-300">
-                    Lab {subSection}
+                {subSection && subSection !== 'all' ? (
+                  <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 truncate">
+                    • {section?.sectionLetter || ''}{subSection}
                   </span>
-                )}
-              </div>
+                ) : section?.batch ? (
+                  <span className="text-xs font-sans text-slate-400 dark:text-slate-500 truncate">
+                    {section.batch}
+                  </span>
+                ) : null}
+              </>
             )}
           </div>
-
-          <span className="text-[11px] font-sans font-medium text-slate-400 dark:text-slate-500 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 shrink-0 transition-colors">
-            Change
-          </span>
         </button>
 
-        {/* Right: Rooms, Compare & Sync Action Buttons */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          {/* Room Finder */}
+        {/* Right: Rooms & Report Buttons */}
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {onOpenRoomFinder && (
             <button
               type="button"
               onClick={onOpenRoomFinder}
               aria-label="Find empty rooms"
-              className="flex items-center justify-center h-[38px] w-[38px] rounded-xl border border-slate-200 bg-slate-100/80 text-slate-600 hover:text-emerald-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-emerald-400 transition-colors cursor-pointer"
+              className="flex items-center justify-center h-[36px] w-[36px] rounded-xl border border-slate-200 bg-slate-100/80 text-slate-600 hover:text-emerald-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-emerald-400 transition-colors cursor-pointer"
               title="Find empty rooms"
             >
               <DoorOpen className="h-4 w-4" />
             </button>
           )}
 
-          {/* Optimization Report & Benchmark Link */}
           <Link
             href="/docs"
             aria-label="View Routinly Optimization Report and Benchmarks"
-            className="flex items-center gap-1.5 h-[38px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100 px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer shadow-xs shrink-0"
+            className="flex items-center gap-1.5 h-[36px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100 px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer shadow-xs shrink-0"
           >
             <BookOpen className="h-3.5 w-3.5 text-blue-400 dark:text-blue-600" />
             <span>Report</span>

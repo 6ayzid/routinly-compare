@@ -1,9 +1,28 @@
 import { RoutineClass } from '@/types/schedule';
 import { timeToMinutes } from './time-utils';
 
-export const TIMELINE_START_HOUR = 8; // 8:00 AM
-export const TIMELINE_END_HOUR = 18; // 6:00 PM (18:00)
-export const TIMELINE_TOTAL_MINUTES = (TIMELINE_END_HOUR - TIMELINE_START_HOUR) * 60; // 600 mins
+export const TIMELINE_START_HOUR = 8.5; // 8:30 AM (510 mins)
+export const TIMELINE_END_HOUR = 17.5; // 5:30 PM (1050 mins)
+export const TIMELINE_TOTAL_MINUTES = (TIMELINE_END_HOUR - TIMELINE_START_HOUR) * 60; // 540 mins
+
+export interface TimeSlotColumn {
+  id: string;
+  start: string;
+  end: string;
+  label: string;
+  shortLabel: string;
+  startPercent: number;
+  widthPercent: number;
+}
+
+export const TIME_SLOT_COLUMNS: TimeSlotColumn[] = [
+  { id: 'slot-1', start: '08:30', end: '10:00', label: '8:30 – 10:00', shortLabel: '8:30', startPercent: 0, widthPercent: 100 / 6 },
+  { id: 'slot-2', start: '10:00', end: '11:30', label: '10:00 – 11:30', shortLabel: '10:00', startPercent: (1 / 6) * 100, widthPercent: 100 / 6 },
+  { id: 'slot-3', start: '11:30', end: '13:00', label: '11:30 – 1:00', shortLabel: '11:30', startPercent: (2 / 6) * 100, widthPercent: 100 / 6 },
+  { id: 'slot-4', start: '13:00', end: '14:30', label: '1:00 – 2:30', shortLabel: '1:00', startPercent: (3 / 6) * 100, widthPercent: 100 / 6 },
+  { id: 'slot-5', start: '14:30', end: '16:00', label: '2:30 – 4:00', shortLabel: '2:30', startPercent: (4 / 6) * 100, widthPercent: 100 / 6 },
+  { id: 'slot-6', start: '16:00', end: '17:30', label: '4:00 – 5:30', shortLabel: '4:00', startPercent: (5 / 6) * 100, widthPercent: 100 / 6 },
+];
 
 export interface HourlyMark {
   hour: number;
@@ -11,26 +30,20 @@ export interface HourlyMark {
   topPercent: number;
 }
 
-export const HOURLY_MARKS: HourlyMark[] = [
-  { hour: 8, label: '8 AM', topPercent: 0 },
-  { hour: 9, label: '9 AM', topPercent: (1 / 10) * 100 },
-  { hour: 10, label: '10 AM', topPercent: (2 / 10) * 100 },
-  { hour: 11, label: '11 AM', topPercent: (3 / 10) * 100 },
-  { hour: 12, label: '12 PM', topPercent: (4 / 10) * 100 },
-  { hour: 13, label: '1 PM', topPercent: (5 / 10) * 100 },
-  { hour: 14, label: '2 PM', topPercent: (6 / 10) * 100 },
-  { hour: 15, label: '3 PM', topPercent: (7 / 10) * 100 },
-  { hour: 16, label: '4 PM', topPercent: (8 / 10) * 100 },
-  { hour: 17, label: '5 PM', topPercent: (9 / 10) * 100 },
-  { hour: 18, label: '6 PM', topPercent: 100 },
-];
+export const HOURLY_MARKS: HourlyMark[] = TIME_SLOT_COLUMNS.map((slot, idx) => ({
+  hour: TIMELINE_START_HOUR + idx * 1.5,
+  label: slot.label,
+  topPercent: slot.startPercent,
+}));
 
 export interface PositionedEvent {
   event: RoutineClass;
-  topPercent: number;
-  heightPercent: number;
-  leftPercent: number;
-  widthPercent: number;
+  topPercent: number;    // Horizontal start % along 08:30–17:30
+  heightPercent: number; // Horizontal width % along 08:30–17:30
+  leftPercent: number;   // Sub-lane start % (vertical in swapped matrix)
+  widthPercent: number;  // Sub-lane height % (vertical in swapped matrix)
+  laneIndex: number;
+  laneCount: number;
   startMinutes: number;
   endMinutes: number;
   formattedRange: string;
@@ -66,19 +79,21 @@ export function formatGCalTimeRange(start24: string, end24: string): string {
 }
 
 /**
- * Positions classes onto a continuous timeline with collision detection and column sharing for overlapping events.
+ * Positions classes onto a continuous 08:30–17:30 timeline with collision detection and lane sharing.
  */
 export function layoutDayEvents(classes: RoutineClass[]): PositionedEvent[] {
   if (!classes || classes.length === 0) return [];
+
+  const timelineStartMins = TIMELINE_START_HOUR * 60;
+  const timelineEndMins = TIMELINE_END_HOUR * 60;
 
   // 1. Calculate time bounds for each class
   const baseEvents = classes.map((c) => {
     const startMinutes = timeToMinutes(c.startTime);
     const endMinutes = timeToMinutes(c.endTime);
-    const timelineStartMins = TIMELINE_START_HOUR * 60;
 
     const clampedStart = Math.max(timelineStartMins, startMinutes);
-    const clampedEnd = Math.min(TIMELINE_END_HOUR * 60, endMinutes);
+    const clampedEnd = Math.min(timelineEndMins, endMinutes);
 
     const topPercent = Math.max(0, ((clampedStart - timelineStartMins) / TIMELINE_TOTAL_MINUTES) * 100);
     const heightPercent = Math.max(3, ((clampedEnd - clampedStart) / TIMELINE_TOTAL_MINUTES) * 100);
@@ -114,11 +129,9 @@ export function layoutDayEvents(classes: RoutineClass[]): PositionedEvent[] {
       currentCluster.push(ev);
       clusterMaxEnd = ev.endMinutes;
     } else if (ev.startMinutes < clusterMaxEnd) {
-      // Overlaps with current cluster
       currentCluster.push(ev);
       clusterMaxEnd = Math.max(clusterMaxEnd, ev.endMinutes);
     } else {
-      // New disjoint cluster
       clusters.push(currentCluster);
       currentCluster = [ev];
       clusterMaxEnd = ev.endMinutes;
@@ -128,11 +141,10 @@ export function layoutDayEvents(classes: RoutineClass[]): PositionedEvent[] {
     clusters.push(currentCluster);
   }
 
-  // 3. Assign columns within each cluster
+  // 3. Assign lanes/columns within each cluster
   const result: PositionedEvent[] = [];
 
   for (const cluster of clusters) {
-    // Array of columns, each containing the end time of the last event placed in it
     const columns: number[] = [];
     const eventCols: number[] = [];
 
@@ -164,6 +176,8 @@ export function layoutDayEvents(classes: RoutineClass[]): PositionedEvent[] {
         ...ev,
         leftPercent,
         widthPercent,
+        laneIndex: colIndex,
+        laneCount: numCols,
       });
     }
   }
@@ -172,12 +186,12 @@ export function layoutDayEvents(classes: RoutineClass[]): PositionedEvent[] {
 }
 
 /**
- * Calculates current time line position in percentage (0 to 100).
- * Returns null if outside the 8 AM - 6 PM timeline.
+ * Calculates current time line position in percentage (0 to 100) along 08:30–17:30.
+ * Returns null if outside the 8:30 AM – 5:30 PM timeline.
  */
-export function getCurrentTimeTopPercent(currentMinutes: number): number | null {
-  const startMins = TIMELINE_START_HOUR * 60; // 480
-  const endMins = TIMELINE_END_HOUR * 60;     // 1080
+export function getCurrentTimePercent(currentMinutes: number): number | null {
+  const startMins = TIMELINE_START_HOUR * 60; // 510
+  const endMins = TIMELINE_END_HOUR * 60;     // 1050
 
   if (currentMinutes < startMins || currentMinutes > endMins) {
     return null;
@@ -185,3 +199,5 @@ export function getCurrentTimeTopPercent(currentMinutes: number): number | null 
 
   return ((currentMinutes - startMins) / TIMELINE_TOTAL_MINUTES) * 100;
 }
+
+export const getCurrentTimeTopPercent = getCurrentTimePercent;

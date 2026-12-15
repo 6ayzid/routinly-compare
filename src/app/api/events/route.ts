@@ -9,20 +9,34 @@ export async function GET(request: NextRequest) {
   try {
     if (section) {
       const events = await getEventOverridesForSection(section);
-      return NextResponse.json({
-        success: true,
-        section,
-        count: events.length,
-        events,
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          section,
+          count: events.length,
+          events,
+        },
+        {
+          headers: {
+            'Cache-Control': 'public, max-age=120, s-maxage=300, stale-while-revalidate=600',
+          },
+        }
+      );
     }
 
     const allEvents = await getAllEventOverrides();
-    return NextResponse.json({
-      success: true,
-      count: allEvents.length,
-      events: allEvents,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        count: allEvents.length,
+        events: allEvents,
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, max-age=120, s-maxage=300, stale-while-revalidate=600',
+        },
+      }
+    );
   } catch (err: unknown) {
     return NextResponse.json(
       { success: false, error: err instanceof Error ? err.message : 'Failed to fetch events' },

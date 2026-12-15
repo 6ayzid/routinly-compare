@@ -4,6 +4,7 @@
 
 :root {
   color-scheme: light;
+  --navbar-height: 53px;
   --background: #f8fafc;
   --foreground: #0f172a;
   --color-canvas: #f8fafc;
@@ -60,7 +61,7 @@ html.dark {
 html,
 body {
   max-width: 100vw;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
@@ -75,7 +76,6 @@ body {
   padding-right: env(safe-area-inset-right, 0px);
 }
 
-/* Browser surface customization per craft floor */
 ::selection {
   background-color: #cbd5e1;
   color: #0f172a;
@@ -107,7 +107,6 @@ textarea:focus-visible {
   outline: none;
 }
 
-/* Touch & Mobile Pointer Optimization */
 @media (pointer: coarse) {
   button,
   [role="button"],
@@ -116,7 +115,6 @@ textarea:focus-visible {
   }
 }
 
-/* Accessible Reduced Motion Adaptation */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -128,7 +126,7 @@ textarea:focus-visible {
   }
 }
 
-/* Custom Scrollbars (Standard & Firefox) */
+/* Custom Scrollbars */
 @supports (-moz-appearance: none) {
   html {
     scrollbar-width: thin;
@@ -149,7 +147,6 @@ textarea:focus-visible {
   }
 }
 
-/* Custom Scrollbars (Webkit / Chromium / Safari / Edge) */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -183,7 +180,6 @@ html.dark::-webkit-scrollbar-thumb:hover {
   background-clip: content-box;
 }
 
-/* Thin custom scrollbar utility (Chromium, Safari, Firefox, Edge) */
 .scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
@@ -222,7 +218,6 @@ html.dark .scrollbar-thin::-webkit-scrollbar-thumb:hover {
   background: #64748b;
 }
 
-/* Hide scrollbar utility */
 .scrollbar-none {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -232,20 +227,53 @@ html.dark .scrollbar-thin::-webkit-scrollbar-thumb:hover {
   display: none;
 }
 
-/* Dedicated high-usability scrollbar for the calendar grid */
+/* Swapped Axes Timetable Matrix Surface & Scroll Container */
+.calendar-header-bar,
+.calendar-matrix-scroll,
+.calendar-matrix-surface {
+  --col-day-label: 64px;
+}
+
+.calendar-matrix-surface {
+  background-color: var(--color-surface);
+}
+
 .calendar-matrix-scroll {
   width: 100%;
   max-width: 100%;
   overflow-x: auto;
-  overflow-y: auto;
+  overflow-y: visible;
+  overscroll-behavior-x: contain;
+  scrollbar-gutter: stable;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x pan-y;
-  overscroll-behavior-x: contain;
 }
 
-/* Mouse grab-to-scroll interaction for timetable grid */
+/* 6-slot vertical boundary guidelines matching TIME_SLOT_COLUMNS */
+.timeline-slot-grid {
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0,
+    transparent calc((100% / 6) - 1px),
+    rgba(226, 232, 240, 0.9) calc((100% / 6) - 1px),
+    rgba(226, 232, 240, 0.9) calc(100% / 6)
+  );
+}
+
+.dark .timeline-slot-grid {
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0,
+    transparent calc((100% / 6) - 1px),
+    rgba(30, 41, 59, 0.85) calc((100% / 6) - 1px),
+    rgba(30, 41, 59, 0.85) calc(100% / 6)
+  );
+}
+
 .calendar-matrix-scroll.is-dragging,
-.calendar-matrix-scroll.is-dragging * {
+.calendar-matrix-scroll.is-dragging *,
+.calendar-header-bar.is-dragging,
+.calendar-header-bar.is-dragging * {
   cursor: grabbing !important;
   user-select: none !important;
 }
@@ -302,15 +330,7 @@ html.dark .scrollbar-thin::-webkit-scrollbar-thumb:hover {
   background-clip: content-box;
 }
 
-/* Responsive Timeline Grid Layout (Google / Notion Calendar Style) */
-.calendar-matrix-scroll,
-.timeline-grid-layout,
-.matrix-grid-layout {
-  --col-time: 38px;
-  --col-day: 0px;
-}
-
-/* Faculty Profile Modal - Natural Acceleration Transform Animations */
+/* Faculty Profile Modal Animations */
 @keyframes facultyCardGrow {
   0% {
     opacity: 0;
@@ -374,32 +394,42 @@ html.dark .scrollbar-thin::-webkit-scrollbar-thumb:hover {
   will-change: opacity;
 }
 
+/* Snappy skeleton loading pulse */
+@keyframes skeletonPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.animate-skeleton-fast {
+  animation: skeletonPulse 0.85s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  will-change: opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-faculty-grow,
-  .animate-faculty-shrink {
+  .animate-faculty-shrink,
+  .animate-skeleton-fast {
     animation: none !important;
     transform: none !important;
   }
 }
 
-.timeline-grid-layout,
-.matrix-grid-layout {
-  display: grid;
-  grid-template-columns: var(--col-time) repeat(6, minmax(var(--col-day), 1fr));
-  grid-template-rows: auto 600px;
-  touch-action: pan-x pan-y;
-}
-
 @media (min-width: 640px) {
+  :root {
+    --navbar-height: 61px;
+  }
+  .calendar-header-bar,
   .calendar-matrix-scroll,
-  .timeline-grid-layout,
-  .matrix-grid-layout {
-    --col-time: 68px;
-    --col-day: 0px;
+  .calendar-matrix-surface {
+    --col-day-label: 96px;
   }
 }
 
-/* Print Adaptation: Crisp Clean Monochrome Output */
+/* Print Adaptation: Landscape Wide Table */
 @media print {
   @page {
     size: landscape;
@@ -410,12 +440,10 @@ html.dark .scrollbar-thin::-webkit-scrollbar-thumb:hover {
     color: #0f172a !important;
     padding: 0 !important;
   }
-  .timeline-grid-layout,
-  .matrix-grid-layout {
-    --col-time: 68px;
-    --col-day: 1fr;
-    grid-template-columns: var(--col-time) repeat(6, 1fr);
-    grid-template-rows: auto 600px;
+  .calendar-header-bar,
+  .calendar-matrix-scroll,
+  .calendar-matrix-surface {
+    --col-day-label: 88px;
+    overflow: visible !important;
   }
 }
-

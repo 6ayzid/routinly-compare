@@ -7,12 +7,11 @@ import {
   Check,
   ArrowLeftRight,
   CalendarDays,
-  Plus,
   ChevronRight,
   User,
 } from 'lucide-react';
 import { SectionMeta, RoutineClass, FacultyMeta, ActiveRoutineTarget, CompareState } from '@/types/schedule';
-import { getSectionById } from '@/data/sections';
+import { getSectionById, splitSectionAndSubSection } from '@/data/sections';
 import { CURATED_ROUTINES } from '@/data/routines';
 import { getFacultyByCode } from '@/data/faculty';
 
@@ -93,7 +92,9 @@ export function SectionInfoModal({
     }
 
     const cleanId = sectionId.trim().split(' ')[0].split('(')[0].toUpperCase();
+    const parsedSec = splitSectionAndSubSection(cleanId);
     const found =
+      getSectionById(parsedSec.sectionId) ||
       getSectionById(cleanId) ||
       getSectionById(cleanId.replace(/([A-Z])([12])$/, '$1')) ||
       getSectionById(cleanId.replace(/[12]$/, ''));
@@ -101,13 +102,16 @@ export function SectionInfoModal({
     const resolvedSection: SectionMeta =
       found ||
       (() => {
-        const [batchNum, letter] = cleanId.split('_');
+        const [batchNum, letter] = parsedSec.sectionId.split('_');
         return {
-          id: cleanId,
-          batch: `Batch ${batchNum || 'CSE'}`,
+          id: parsedSec.sectionId,
+          batch: batchNum === 'RE' ? 'Retake' : `Batch ${batchNum || 'CSE'}`,
           batchNumber: parseInt(batchNum, 10) || 0,
-          sectionLetter: letter || cleanId,
-          displayName: `Batch ${batchNum || ''} - Section ${letter || cleanId}`,
+          sectionLetter: letter || parsedSec.sectionId,
+          displayName:
+            batchNum === 'RE'
+              ? `Retake - Section ${letter || parsedSec.sectionId}`
+              : `Batch ${batchNum || ''} - Section ${letter || parsedSec.sectionId}`,
           hasSubSections: true,
           subSections: [`${letter || ''}1`, `${letter || ''}2`],
         };
@@ -127,22 +131,30 @@ export function SectionInfoModal({
       }
     }
 
-    // 2. Check localStorage cache from primary app
+    // 2. Check localStorage cache from primary app (v6 dual-compare cache + legacy cache keys)
     const activeVersion =
       typeof window !== 'undefined'
         ? localStorage.getItem('diu_synced_routine_version') || 'v5.1'
         : 'v5.1';
     const cacheKey = `diu_cached_routine_${activeVersion}_s_${resolvedSection.id}_sub_all`;
+    const compareCacheKey = `diu_cached_compare_v7_${activeVersion}_s_${resolvedSection.id}_sub_all`;
 
     try {
       if (typeof window !== 'undefined') {
         const raw =
+          localStorage.getItem(compareCacheKey) ||
           localStorage.getItem(cacheKey) ||
+          localStorage.getItem(`diu_cached_compare_v7_s_${resolvedSection.id}_sub_all`) ||
           localStorage.getItem(`diu_cached_routine_s_${resolvedSection.id}_sub_all`);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed.classes) && parsed.classes.length > 0) {
-            setClasses(parsed.classes);
+          const cachedClasses = Array.isArray(parsed.classes) && parsed.classes.length > 0
+            ? parsed.classes
+            : Array.isArray(parsed.previousClasses) && parsed.previousClasses.length > 0
+            ? parsed.previousClasses
+            : null;
+          if (cachedClasses) {
+            setClasses(cachedClasses);
             setLoading(false);
             return;
           }
@@ -368,96 +380,81 @@ export function SectionInfoModal({
           )}
         </div>
 
-        {/* Bottom Action Row: Exactly 3 balanced buttons (No double plus!) */}
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 grid grid-cols-3 gap-2 shrink-0">
-          {/* 1. Compare */}
-          {(() => {
-            const isCurrentActive =
-              activeTarget?.type === 'section' &&
-              activeTarget.section.id.toLowerCase() === section.id.toLowerCase();
-            const isCurrentSecondary =
-              compareState?.active &&
-              compareState.secondaryTarget?.type === 'section' &&
-              compareState.secondaryTarget.section.id.toLowerCase() === section.id.toLowerCase();
+        {/* Bottom Action Row */}
+        {(() => {
+          const hasCompare = Boolean(onCompareWithSection || onOpenComparePicker);
+          const isCurrentActive =
+            activeTarget?.type === 'section' &&
+            activeTarget.section.id.toLowerCase() === section.id.toLowerCase();
+          const isCurrentSecondary =
+            compareState?.active &&
+            compareState.secondaryTarget?.type === 'section' &&
+            compareState.secondaryTarget.section.id.toLowerCase() === section.id.toLowerCase();
 
-            if (isCurrentActive) {
-              return (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenComparePicker?.();
-                  }}
-                  title={`Compare ${section.id} with another routine`}
-                  className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl text-xs font-mono font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer shadow-xs truncate"
-                >
-                  <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">Compare...</span>
-                </button>
-              );
-            }
+          return (
+            <div
+              className={`pt-2 border-t border-slate-100 dark:border-slate-800/80 grid gap-2 shrink-0 ${
+                hasCompare ? 'grid-cols-2' : 'grid-cols-1'
+              }`}
+            >
+              {hasCompare && (
+                isCurrentActive ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenComparePicker?.();
+                    }}
+                    title={`Compare ${section.id} with another routine`}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 dark:border-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 transition-colors cursor-pointer shadow-xs truncate"
+                  >
+                    <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Compare...</span>
+                  </button>
+                ) : isCurrentSecondary ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenComparePicker?.();
+                    }}
+                    title="Already comparing with this section. Click to change compare target."
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-mono font-bold bg-emerald-700/80 hover:bg-emerald-600 text-white transition-colors cursor-pointer shadow-xs truncate"
+                  >
+                    <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Comparing</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onCompareWithSection?.(section);
+                    }}
+                    title={`Compare ${section.id} with current routine`}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 dark:border-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 transition-colors cursor-pointer shadow-xs truncate"
+                  >
+                    <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Compare</span>
+                  </button>
+                )
+              )}
 
-            if (isCurrentSecondary) {
-              return (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenComparePicker?.();
-                  }}
-                  title="Already comparing with this section. Click to change compare target."
-                  className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl text-xs font-mono font-bold bg-emerald-700/80 hover:bg-emerald-600 text-white transition-colors cursor-pointer shadow-xs truncate"
-                >
-                  <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">Comparing</span>
-                </button>
-              );
-            }
-
-            return (
               <button
                 type="button"
                 onClick={() => {
                   onClose();
-                  onCompareWithSection?.(section);
+                  onNavigateToSection?.(section);
                 }}
-                title={`Compare ${section.id} with current routine`}
-                className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl text-xs font-mono font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer shadow-xs truncate"
+                title={`View full routine for ${section.id}`}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-mono font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer shadow-xs truncate"
               >
-                <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Compare</span>
+                <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">View Routine</span>
               </button>
-            );
-          })()}
-
-          {/* 2. Add Compare: Single Plus icon + Add text */}
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onOpenComparePicker?.();
-            }}
-            title="Compare with another section or teacher routine"
-            className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 dark:border-slate-700 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors cursor-pointer shadow-xs truncate"
-          >
-            <Plus className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span className="truncate">Add</span>
-          </button>
-
-          {/* 3. View */}
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onNavigateToSection?.(section);
-            }}
-            title={`View full routine for ${section.id}`}
-            className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl text-xs font-mono font-bold border border-slate-200 dark:border-slate-700 bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 transition-colors cursor-pointer shadow-xs truncate"
-          >
-            <CalendarDays className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">View</span>
-          </button>
-        </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

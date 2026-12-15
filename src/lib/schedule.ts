@@ -1,9 +1,9 @@
 import { RoutineClass, SectionMeta, FacultyMeta } from '@/types/schedule';
-import { ALL_SECTIONS, getSectionById } from '@/data/sections';
-import { CURATED_ROUTINES } from '@/data/routines';
+import { ALL_SECTIONS, getSectionById, normalizeParentSectionId } from '@/data/sections';
 import { fetchLiveScheduleFromUpstream, fetchLiveTeacherScheduleFromUpstream } from './routine-gateway';
 import { getFacultyByCode } from '@/data/faculty';
 import { getCourseName } from '@/lib/courses';
+import { extractSubSectionId } from '@/lib/course-utils';
 import newRoutine from '@/data/new-routine.json';
 import previousRoutine from '@/data/previous-routine.json';
 
@@ -38,7 +38,7 @@ export async function getScheduleWithMeta(
   version: string;
   previousVersion: string;
 }> {
-  const normalizedId = sectionId.replace('-', '_').toUpperCase();
+  const normalizedId = normalizeParentSectionId(sectionId);
 
   // 1. New Routine (Routinly Optimized)
   const rawNew = (newRoutine.sections as Record<string, RoutineClass[]>)[normalizedId] || [];
@@ -46,6 +46,7 @@ export async function getScheduleWithMeta(
     ...c,
     courseTitle: getCourseName(c.courseCode) || c.courseTitle,
     teacherName: getFacultyByCode(c.teacherCode)?.name || c.teacherCode,
+    subSection: c.subSection || extractSubSectionId(c) || null,
     versionType: 'new',
   }));
 
@@ -60,6 +61,7 @@ export async function getScheduleWithMeta(
         ...c,
         courseTitle: getCourseName(c.courseCode.split('(')[0].trim()) || c.courseTitle,
         teacherName: getFacultyByCode(c.teacherCode)?.name || c.teacherCode,
+        subSection: c.subSection || extractSubSectionId(c) || null,
         versionType: 'previous' as const,
       }));
       if (liveResult.version) {
@@ -77,6 +79,7 @@ export async function getScheduleWithMeta(
       ...c,
       courseTitle: getCourseName(c.courseCode) || c.courseTitle,
       teacherName: getFacultyByCode(c.teacherCode)?.name || c.teacherCode,
+      subSection: c.subSection || extractSubSectionId(c) || null,
       versionType: 'previous' as const,
     }));
   }
@@ -237,12 +240,13 @@ function filterBySubSection(
     return classes;
   }
   return classes.filter((c) => {
+    const effectiveSub = c.subSection || extractSubSectionId(c);
     // Keep all common theory classes
-    if (c.subSection === null || c.subSection === undefined) {
+    if (!effectiveSub) {
       return true;
     }
     // Keep only the selected lab subsection (e.g. D1 or D2)
-    return c.subSection === subSection;
+    return effectiveSub === subSection;
   });
 }
 
