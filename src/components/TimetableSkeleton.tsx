@@ -20,16 +20,12 @@ export function TimetableSkeleton({ isLoading = false }: TimetableSkeletonProps)
       aria-label={isLoading ? 'Loading timetable schedule' : 'Timetable placeholder'}
     >
       {/* Top Action Header Placeholder */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 print:hidden">
-        <div className="flex items-center gap-2">
-          <div className="h-6 w-36 sm:w-48 rounded-lg bg-slate-200 dark:bg-slate-800" />
-          <div className="h-5 w-11 rounded-md bg-slate-200/80 dark:bg-slate-800/80" />
-          <div className="h-5 w-24 sm:w-32 rounded-md bg-slate-200/60 dark:bg-slate-800/60 hidden sm:block" />
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <div className="h-8 w-24 sm:w-32 rounded-xl bg-slate-200 dark:bg-slate-800" />
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-end gap-2 ml-auto">
           <div className="h-8 w-28 rounded-xl bg-slate-200/80 dark:bg-slate-800/80 hidden sm:block" />
-          <div className="h-8 w-44 rounded-xl bg-slate-200/80 dark:bg-slate-800/80" />
+          <div className="h-8 w-52 sm:w-64 rounded-xl bg-slate-200/80 dark:bg-slate-800/80" />
         </div>
       </div>
 
@@ -54,9 +50,8 @@ export function TimetableSkeleton({ isLoading = false }: TimetableSkeletonProps)
           {SKELETON_DAYS.map((day, rowIdx) => (
             <div key={day} className="flex items-stretch min-h-[78px]">
               {/* Left Day Pillar */}
-              <div className="w-16 sm:w-24 shrink-0 px-2 py-3 border-r border-slate-200/80 dark:border-slate-800/80 flex flex-col items-center justify-center gap-1.5 bg-slate-50/40 dark:bg-slate-900/20">
-                <div className="h-3 w-7 rounded bg-slate-200 dark:bg-slate-800" />
-                <div className="h-6 w-6 rounded-full bg-slate-200/80 dark:bg-slate-800/80" />
+              <div className="w-16 sm:w-24 shrink-0 px-2 py-3 border-r border-slate-200/80 dark:border-slate-800/80 flex flex-col items-center justify-center bg-slate-50/40 dark:bg-slate-900/20">
+                <div className="h-3 w-8 rounded bg-slate-200 dark:bg-slate-800" />
               </div>
 
               {/* Staggered Horizontal Card Bars Across 6 Slots */}

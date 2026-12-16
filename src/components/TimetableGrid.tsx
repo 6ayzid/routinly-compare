@@ -4,15 +4,13 @@ import React, { useState, useMemo, useRef, useEffect, useCallback, useLayoutEffe
 import {
   Clock,
   MapPin,
-  ChevronLeft,
-  ChevronRight,
   X,
   User,
   ArrowUpRight,
   GraduationCap,
   ZoomIn,
   ZoomOut,
-  Calendar,
+  Info,
 } from 'lucide-react';
 import {
   DayOfWeek,
@@ -34,8 +32,6 @@ import {
 import { COURSE_CATALOG } from '@/lib/courses';
 import {
   formatTime12,
-  getDhakaClock,
-  DhakaClockState,
   ContinuousScheduleDay,
   getContinuousScheduleDays,
   timeToMinutes,
@@ -43,13 +39,11 @@ import {
 import {
   TIME_SLOT_COLUMNS,
   layoutDayEvents,
-  getCurrentTimePercent,
   PositionedEvent,
   TIMELINE_START_HOUR,
   TIMELINE_END_HOUR,
 } from '@/lib/timeline-layout';
 import { getTargetLabel } from '@/lib/compare-utils';
-import { VersionBadge } from './VersionBadge';
 import { ClassEventOverride } from '@/types/events';
 import { getDepartmentHoliday, DepartmentHoliday } from '@/data/holidays';
 import { isMidtermExamPeriod } from '@/data/midterm-exams';
@@ -104,7 +98,6 @@ interface ExpandedCardState {
   override?: ClassEventOverride;
   dayLabel: string;
   isoDate: string;
-  isLiveNow: boolean;
   rect: {
     top: number;
     right: number;
@@ -113,28 +106,6 @@ interface ExpandedCardState {
     width: number;
     height: number;
   };
-}
-
-function formatDateRangeTitle(days: ContinuousScheduleDay[]): string {
-  if (!days || days.length === 0) return 'Fall 2026';
-  const first = days[0];
-  const last = days[days.length - 1];
-  if (first.monthShort === last.monthShort && first.year === last.year) {
-    return `${first.monthShort} ${first.dayNumber} – ${last.dayNumber}, ${first.year}`;
-  }
-  if (first.year === last.year) {
-    return `${first.monthShort} ${first.dayNumber} – ${last.monthShort} ${last.dayNumber}, ${last.year}`;
-  }
-  return `${first.monthShort} ${first.dayNumber}, ${first.year} – ${last.monthShort} ${last.dayNumber}, ${last.year}`;
-}
-
-function isRoutineClassLiveNow(
-  ev: PositionedEvent,
-  day: ContinuousScheduleDay,
-  clock: DhakaClockState
-): boolean {
-  if (!day.isToday || clock.totalMinutes <= 0) return false;
-  return clock.totalMinutes >= ev.startMinutes && clock.totalMinutes <= ev.endMinutes;
 }
 
 const LANE_HEIGHT_SINGLE = 68;
@@ -149,17 +120,12 @@ export function TimetableGrid({
   classes,
   eventOverrides = [],
   secondaryClasses,
-  routineVersion = 'v5.1',
-  onVersionChange,
   onOpenFacultyInfo,
   onOpenSectionInfo,
   versionView: versionViewProp,
   onVersionViewChange,
 }: TimetableGridProps) {
   const isFaculty = activeTarget?.type === 'faculty';
-
-  // Week navigation state (0 = current Dhaka week Sat–Fri)
-  const [weekOffset, setWeekOffset] = useState(0);
 
   // Horizontal time zoom (1.0x to 2.2x)
   const [timeZoom, setTimeZoom] = useState(1.0);
@@ -190,24 +156,6 @@ export function TimetableGrid({
   const [containerWidth, setContainerWidth] = useState(0);
   const [viewportMetrics, setViewportMetrics] = useState({ width: 1280, height: 800, navbarH: 56 });
   const rafScrollRef = useRef<number | null>(null);
-
-  // Live Dhaka clock (hydrated on client only)
-  const [currentDhakaTime, setCurrentDhakaTime] = useState<DhakaClockState>({
-    day: null,
-    isFriday: false,
-    totalMinutes: 0,
-    minuteInt: 0,
-    formatted12: '',
-    formatted24: '',
-  });
-
-  useEffect(() => {
-    setCurrentDhakaTime(getDhakaClock());
-    const interval = setInterval(() => {
-      setCurrentDhakaTime(getDhakaClock());
-    }, 30000);
-    return () => clearInterval(interval);
-  }, []);
 
   // Measure scroll container and viewport dimensions
   useIsomorphicLayoutEffect(() => {
@@ -299,30 +247,10 @@ export function TimetableGrid({
     };
   }, [expandedCard]);
 
-  // Continuous 7-day window for the active week (Saturday – Friday)
-  const weekDays = useMemo(
-    () => getContinuousScheduleDays(weekOffset, weekOffset),
-    [weekOffset]
-  );
+  // Continuous 7-day window for the standard weekly grid (Saturday – Friday)
+  const weekDays = useMemo(() => getContinuousScheduleDays(0, 0), []);
 
-  const dateRangeTitle = useMemo(() => formatDateRangeTitle(weekDays), [weekDays]);
-
-  const handlePrev = useCallback(() => {
-    setExpandedCard(null);
-    setWeekOffset((prev) => Math.max(-4, prev - 1));
-  }, []);
-
-  const handleNext = useCallback(() => {
-    setExpandedCard(null);
-    setWeekOffset((prev) => Math.min(8, prev + 1));
-  }, []);
-
-  const scrollToToday = useCallback(() => {
-    setExpandedCard(null);
-    setWeekOffset(0);
-  }, []);
-
-  // Keyboard shortcuts for week nav & version comparison
+  // Keyboard shortcuts for version comparison
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
@@ -341,20 +269,12 @@ export function TimetableGrid({
         handleSetVersionView('both');
       } else if (key === '3' || key === 'n') {
         handleSetVersionView('new');
-      } else if (key === 't') {
-        scrollToToday();
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        handlePrev();
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        handleNext();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleSetVersionView, scrollToToday, handlePrev, handleNext]);
+  }, [handleSetVersionView]);
 
   const isComparing = activeVersionView === 'both';
 
@@ -628,22 +548,6 @@ export function TimetableGrid({
     return () => el.removeEventListener('wheel', handleWheel);
   }, []);
 
-  // Live current-time vertical guide percentage (0–100 across 08:30–17:30)
-  const currentTimePercent = useMemo(() => {
-    if (currentDhakaTime.totalMinutes <= 0) return null;
-    return getCurrentTimePercent(currentDhakaTime.totalMinutes);
-  }, [currentDhakaTime.totalMinutes]);
-
-  const activeCurrentSlotIndex = useMemo(() => {
-    if (weekOffset !== 0 || currentDhakaTime.totalMinutes <= 0 || currentDhakaTime.isFriday) return -1;
-    const mins = currentDhakaTime.totalMinutes;
-    return TIME_SLOT_COLUMNS.findIndex((s) => {
-      const sm = timeToMinutes(s.start);
-      const em = timeToMinutes(s.end);
-      return mins >= sm && mins < em;
-    });
-  }, [weekOffset, currentDhakaTime.totalMinutes, currentDhakaTime.isFriday]);
-
   // Exact pixel alignment between Sticky Header Time Track and Scrollable Matrix Body
   const isSmOrLarger = viewportMetrics.width >= 640;
   const dayColPx = isComparing ? (isSmOrLarger ? 134 : 96) : (isSmOrLarger ? 96 : 64);
@@ -698,7 +602,6 @@ export function TimetableGrid({
     laneHeight: number,
     inDualBand: boolean
   ) => {
-    const isLiveNow = isRoutineClassLiveNow(pe, day, currentDhakaTime);
     const cleanCourse = pe.event.courseCode.split('(')[0].trim().toUpperCase();
     const labBadge = getLabSubsectionBadge(pe.event, section);
     const roomParts = parseRoomParts(pe.event.room);
@@ -753,9 +656,8 @@ export function TimetableGrid({
             item: pe.event,
             targetBadge: pe.targetBadge,
             override,
-            dayLabel: day.fullFormatted,
+            dayLabel: day.dayLabel,
             isoDate: day.isoDate,
-            isLiveNow,
             rect: {
               top: r.top,
               right: r.right,
@@ -774,15 +676,12 @@ export function TimetableGrid({
         }}
         aria-label={`${cleanCourse} ${shortTitle} in ${roomCompact}, ${pe.formattedRange}`}
         className={`group absolute rounded-xl border px-2 py-1 text-left transition-all cursor-pointer overflow-hidden flex flex-col justify-between ${cardColorClasses} ${
-          isLiveNow ? 'ring-2 ring-rose-500 ring-offset-1 dark:ring-offset-[#080d1a]' : ''
-        } ${isSelected ? 'ring-2 ring-slate-900 dark:ring-white scale-[1.01] z-10' : 'z-[2]'}`}
+          isSelected ? 'ring-2 ring-slate-900 dark:ring-white scale-[1.01] z-10' : 'z-[2]'
+        }`}
       >
         {/* Top Row: Course Code + Badges + Room */}
         <div className="flex items-center justify-between gap-1 min-w-0">
           <div className="flex items-center gap-1 min-w-0">
-            {isLiveNow && (
-              <span className="h-1.5 w-1.5 rounded-full bg-rose-300 animate-pulse shrink-0" />
-            )}
             <span className="font-mono text-[11px] sm:text-xs font-extrabold tracking-tight truncate">
               {cleanCourse}
             </span>
@@ -838,7 +737,7 @@ export function TimetableGrid({
 
   // Fixed viewport-clamped expanded card content body
   const renderExpandedCardBody = (card: ExpandedCardState) => {
-    const { item, targetBadge, override, dayLabel, isLiveNow } = card;
+    const { item, targetBadge, override, dayLabel } = card;
     const isLab = item.type === 'Lab';
     const cleanCode = item.courseCode.split('(')[0].trim().toUpperCase();
     const fac =
@@ -956,14 +855,6 @@ export function TimetableGrid({
           </div>
         </div>
 
-        {/* Live Session Indicator */}
-        {isLiveNow && (
-          <div className="shrink-0 flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[10px] font-mono font-medium">
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse shrink-0" />
-            <span>Class in session now</span>
-          </div>
-        )}
-
         {/* Scrollable Override Notice */}
         {override?.description && override.type !== 'regular' && (
           <div
@@ -1067,84 +958,49 @@ export function TimetableGrid({
       className="w-full space-y-3 sm:space-y-4 transition-colors"
     >
       {/* Top Action Header Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 print:hidden select-none">
-        {/* Left: Date Range, VersionBadge, Target Info */}
-        <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 min-w-0">
-          <div className="flex items-center gap-2 min-w-0 flex-wrap">
-            <h2
-              id="timetable-heading"
-              className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-1.5 shrink-0"
-            >
-              <Calendar className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 hidden sm:inline" />
-              <span>{dateRangeTitle}</span>
-            </h2>
-
-            <VersionBadge
-              routineVersion={routineVersion}
-              onVersionChange={onVersionChange}
-            />
-
-            {activeTarget && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  if (activeTarget.type === 'faculty') {
-                    const r = e.currentTarget.getBoundingClientRect();
-                    onOpenFacultyInfo?.(activeTarget.faculty.code, {
-                      x: Math.round(r.left + r.width / 2),
-                      y: Math.round(r.top + r.height / 2),
-                    });
-                  } else {
-                    onOpenSectionInfo?.(activeTarget.section.id);
-                  }
-                }}
-                title="View section/faculty details"
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-emerald-400 dark:hover:border-emerald-500/60 px-2 py-0.5 text-xs font-mono font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer truncate max-w-[200px]"
-              >
-                <span>{targetMeta.short || targetMeta.badge}</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Right: Week Nav, Time Zoom & 3-Way Routine Comparison Switcher */}
-        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
-          {/* Week Navigation & Today */}
-          <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-0.5 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden select-none">
+        {/* Left: Current Selected Entity with Info Icon */}
+        {activeTarget ? (
+          <h2 id="timetable-heading" className="min-w-0">
             <button
               type="button"
-              onClick={handlePrev}
-              disabled={weekOffset <= -4}
-              aria-label="Previous week"
-              title="Previous week (←)"
-              className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white disabled:opacity-35 transition-colors cursor-pointer"
+              onClick={(e) => {
+                if (activeTarget.type === 'faculty') {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  onOpenFacultyInfo?.(activeTarget.faculty.code, {
+                    x: Math.round(r.left + r.width / 2),
+                    y: Math.round(r.top + r.height / 2),
+                  });
+                } else {
+                  onOpenSectionInfo?.(activeTarget.section.id);
+                }
+              }}
+              title={activeTarget.type === 'faculty' ? 'View faculty profile' : 'View section details'}
+              aria-label={`View details for ${targetMeta.full}`}
+              className="group inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-emerald-400 dark:hover:border-emerald-500/60 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-mono font-bold text-slate-900 dark:text-white shadow-2xs transition-colors cursor-pointer max-w-[175px] sm:max-w-[320px]"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <span className="truncate">{targetMeta.short || targetMeta.badge}</span>
+              {activeTarget.type === 'faculty' &&
+                activeTarget.faculty.name &&
+                activeTarget.faculty.name !== activeTarget.faculty.code && (
+                  <span className="hidden md:inline font-sans text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                    {activeTarget.faculty.name}
+                  </span>
+                )}
+              <Info
+                className="h-3.5 w-3.5 text-slate-400 group-hover:text-emerald-600 dark:text-slate-500 dark:group-hover:text-emerald-400 shrink-0 transition-colors"
+                aria-hidden="true"
+              />
             </button>
-            <button
-              type="button"
-              onClick={scrollToToday}
-              title="Jump to current week (T)"
-              className={`px-2.5 py-1 rounded-lg text-xs font-mono font-semibold transition-colors cursor-pointer ${
-                weekOffset === 0
-                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-              }`}
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={handleNext}
-              disabled={weekOffset >= 8}
-              aria-label="Next week"
-              title="Next week (→)"
-              className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white disabled:opacity-35 transition-colors cursor-pointer"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
+          </h2>
+        ) : (
+          <h2 id="timetable-heading" className="sr-only">
+            Weekly Class Timetable
+          </h2>
+        )}
 
+        {/* Right: Time Zoom (sm+) & 3-Way Routine Comparison Switcher (Always Right-Aligned, including on phone) */}
+        <div className="flex items-center justify-end gap-2 ml-auto">
           {/* Horizontal Time Zoom Controls */}
           <div className="hidden sm:inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-0.5 shadow-2xs">
             <button
@@ -1192,7 +1048,7 @@ export function TimetableGrid({
               onClick={() => handleSetVersionView('previous')}
               aria-pressed={activeVersionView === 'previous'}
               title="Show Official Published Routine (v5.1) — Shortcut: 1 or P"
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-mono font-bold whitespace-nowrap transition-all cursor-pointer ${
                 activeVersionView === 'previous'
                   ? 'bg-emerald-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
@@ -1211,7 +1067,7 @@ export function TimetableGrid({
               onClick={() => handleSetVersionView('both')}
               aria-pressed={activeVersionView === 'both'}
               title="Compare Both Routines Side by Side — Shortcut: 2 or B"
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-mono font-bold whitespace-nowrap transition-all cursor-pointer ${
                 activeVersionView === 'both'
                   ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
@@ -1225,7 +1081,7 @@ export function TimetableGrid({
               onClick={() => handleSetVersionView('new')}
               aria-pressed={activeVersionView === 'new'}
               title="Show Routinly Optimized Routine — Shortcut: 3 or N"
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-mono font-bold whitespace-nowrap transition-all cursor-pointer ${
                 activeVersionView === 'new'
                   ? 'bg-blue-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
@@ -1274,32 +1130,19 @@ export function TimetableGrid({
                 style={{ width: `${trackPx}px`, minWidth: hasAnyOffGridOverrides ? undefined : '100%' }}
                 className="grid grid-cols-6 divide-x divide-slate-200/80 dark:divide-slate-800/80 shrink-0"
               >
-                {TIME_SLOT_COLUMNS.map((slot, idx) => {
-                  const isActiveSlot = idx === activeCurrentSlotIndex;
-                  return (
-                    <div
-                      key={slot.id}
-                      className={`px-2 py-2.5 flex flex-col items-center justify-center text-center transition-colors ${
-                        isActiveSlot
-                          ? 'bg-emerald-50/90 dark:bg-emerald-950/40'
-                          : ''
-                      }`}
-                    >
-                      <span
-                        className={`font-mono text-[11px] sm:text-xs font-bold whitespace-nowrap ${
-                          isActiveSlot
-                            ? 'text-emerald-700 dark:text-emerald-300'
-                            : 'text-slate-700 dark:text-slate-200'
-                        }`}
-                      >
-                        {slot.label}
-                      </span>
-                      <span className="text-[9.5px] font-mono text-slate-400 dark:text-slate-500 hidden md:inline">
-                        {slot.start}–{slot.end}
-                      </span>
-                    </div>
-                  );
-                })}
+                {TIME_SLOT_COLUMNS.map((slot) => (
+                  <div
+                    key={slot.id}
+                    className="px-2 py-2.5 flex flex-col items-center justify-center text-center transition-colors"
+                  >
+                    <span className="font-mono text-[11px] sm:text-xs font-bold whitespace-nowrap text-slate-700 dark:text-slate-200">
+                      {slot.label}
+                    </span>
+                    <span className="text-[9.5px] font-mono text-slate-400 dark:text-slate-500 hidden md:inline">
+                      {slot.start}–{slot.end}
+                    </span>
+                  </div>
+                ))}
               </div>
 
               {hasAnyOffGridOverrides && (
@@ -1333,7 +1176,7 @@ export function TimetableGrid({
             }}
             className="divide-y divide-slate-200/80 dark:divide-slate-800/80"
           >
-            {dayRows.map((rowData, rowIndex) => {
+            {dayRows.map((rowData) => {
               const {
                 day,
                 holiday,
@@ -1346,9 +1189,6 @@ export function TimetableGrid({
                 newMaxLanes,
                 singleMaxLanes,
               } = rowData;
-
-              const showMonthHint =
-                rowIndex === 0 || day.dayNumber === '1' || day.monthShort !== dayRows[rowIndex - 1]?.day.monthShort;
 
               // Calculate vertical heights for row and sub-bands
               const isNonTeachingDay = day.isFriday || Boolean(holiday);
@@ -1376,48 +1216,23 @@ export function TimetableGrid({
               return (
                 <div
                   key={day.isoDate}
-                  className={`flex items-stretch ${
-                    day.isToday ? 'bg-emerald-50/20 dark:bg-emerald-950/10' : ''
-                  }`}
+                  className="flex items-stretch"
                 >
                   {/* Sticky Left Day Column (100% opaque so scrolled cards never bleed through) */}
                   <div
                     style={{ width: `${dayColPx}px` }}
-                    className={`sticky left-0 z-20 shrink-0 border-r border-slate-200 dark:border-slate-800 flex items-stretch transition-colors ${
-                      day.isToday
-                        ? 'bg-emerald-50 dark:bg-[#0c1d22]'
-                        : 'bg-white dark:bg-[#080d1a]'
-                    }`}
+                    className="sticky left-0 z-20 shrink-0 border-r border-slate-200 dark:border-slate-800 flex items-stretch transition-colors bg-white dark:bg-[#080d1a]"
                   >
                     <div className="flex-1 min-w-0 px-1 sm:px-2 py-2 flex flex-col items-center justify-center text-center">
-                      <div className="flex items-center gap-1">
-                        <span
-                          className={`text-[11px] sm:text-xs font-mono font-bold uppercase ${
-                            day.isToday
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : day.isFriday
-                              ? 'text-slate-400 dark:text-slate-500'
-                              : 'text-slate-600 dark:text-slate-300'
-                          }`}
-                        >
-                          {day.dayShort}
-                        </span>
-                        {showMonthHint && (
-                          <span className="text-[9.5px] font-mono text-slate-400 dark:text-slate-500 hidden sm:inline">
-                            {day.monthShort}
-                          </span>
-                        )}
-                      </div>
-
-                      <div
-                        className={`mt-0.5 flex h-7 w-7 items-center justify-center rounded-full font-mono text-xs sm:text-sm font-bold ${
-                          day.isToday
-                            ? 'bg-emerald-600 text-white shadow-xs'
-                            : 'text-slate-800 dark:text-slate-100'
+                      <span
+                        className={`text-[11px] sm:text-xs font-mono font-bold uppercase ${
+                          day.isFriday
+                            ? 'text-slate-400 dark:text-slate-500'
+                            : 'text-slate-700 dark:text-slate-200'
                         }`}
                       >
-                        {day.dayNumber}
-                      </div>
+                        {day.dayShort}
+                      </span>
 
                       {isNonTeachingDay ? (
                         <span className="mt-0.5 text-[9px] font-mono font-semibold text-slate-400 dark:text-slate-500">
@@ -1470,17 +1285,6 @@ export function TimetableGrid({
                     }}
                     className="relative flex-1 timeline-slot-grid"
                   >
-                    {/* Live Current-Time Vertical Indicator on Today Row */}
-                    {day.isToday && currentTimePercent !== null && (
-                      <div
-                        style={{ left: `${currentTimePercent}%` }}
-                        className="absolute top-0 bottom-0 w-[2px] bg-rose-500 z-10 pointer-events-none"
-                        aria-hidden="true"
-                      >
-                        <div className="h-2 w-2 rounded-full bg-rose-500 -translate-x-[3px] -translate-y-0.5 shadow-xs" />
-                      </div>
-                    )}
-
                     {holiday ? (
                       <div
                         style={{ height: '52px' }}
@@ -1608,9 +1412,8 @@ export function TimetableGrid({
                               item: synthItem,
                               targetBadge: ev.type.toUpperCase(),
                               override: ev,
-                              dayLabel: day.fullFormatted,
+                              dayLabel: day.dayLabel,
                               isoDate: day.isoDate,
-                              isLiveNow: false,
                               rect: {
                                 top: r.top,
                                 right: r.right,
