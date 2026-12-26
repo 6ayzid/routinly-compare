@@ -137,14 +137,14 @@ export function SectionInfoModal({
         ? localStorage.getItem('diu_synced_routine_version') || 'v5.1'
         : 'v5.1';
     const cacheKey = `diu_cached_routine_${activeVersion}_s_${resolvedSection.id}_sub_all`;
-    const compareCacheKey = `diu_cached_compare_v8_${activeVersion}_s_${resolvedSection.id}_sub_all`;
+    const compareCacheKey = `diu_cached_compare_v9_${activeVersion}_s_${resolvedSection.id}_sub_all`;
 
     try {
       if (typeof window !== 'undefined') {
         const raw =
           localStorage.getItem(compareCacheKey) ||
           localStorage.getItem(cacheKey) ||
-          localStorage.getItem(`diu_cached_compare_v8_s_${resolvedSection.id}_sub_all`) ||
+          localStorage.getItem(`diu_cached_compare_v9_s_${resolvedSection.id}_sub_all`) ||
           localStorage.getItem(`diu_cached_routine_s_${resolvedSection.id}_sub_all`);
         if (raw) {
           const parsed = JSON.parse(raw);

@@ -6,7 +6,7 @@ import { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Routinly vs. Official V5.1 | Schedule Verification Report',
   description:
-    'A verified constraint-by-constraint and faculty-ergonomics comparison between Official Routine V5.1 (8 Nov 2026) and Routinly v1.8 Ergonomic LNS (Min Last-Slot).',
+    'A verified constraint-by-constraint and faculty-ergonomics comparison between Official Routine V5.1 (8 Nov 2026) and Routinly v1.9 Ergonomic LNS (Min Last-Slot + Active-Day Compaction).',
 };
 
 const HEADLINE_METRICS = [
@@ -29,22 +29,22 @@ const HEADLINE_METRICS = [
     detail: '0/86 ≥3-consec days (max 2), 0/86 missed lunches, and 0 5-day weeks across all 26 active priority faculty.',
   },
   {
-    value: '-90.2%',
+    value: '-93.9%',
     label: 'Faculty ≥3-Consecutive Days (All)',
     baseline: '132 (16.8%) in V5.1 · 161 no-lunch days',
-    detail: 'Cuts ≥3-consec teacher-days to 13 (1.6%) and no-lunch days to 38 (4.7%) across all 194 faculty.',
+    detail: 'Cuts ≥3-consec teacher-days to 8 (1.0%), no-lunch days to 37 (4.6%), and 5-day faculty to 56 (vs. 59 in V5.1).',
   },
   {
-    value: '62',
+    value: '57',
     label: 'Exact C1–Theory–C2 Lab Sandwiches',
     baseline: '6 sandwiches (38.9% sync) in Official V5.1',
-    detail: '61 Window-A + 1 Window-B sandwiches (82/150 same-day paired labs, 80 same-room) — 10.3× Official V5.1.',
+    detail: '57 Window-A sandwiches (0 in Slot 6; 67/150 same-day paired labs, 64 same-room) — 9.5× Official V5.1.',
   },
   {
     value: '100%',
     label: 'Subsections on ≤ 4-Day Weeks',
     baseline: '80.4% (222 / 276) & 6 overloads in V5.1',
-    detail: 'All 276 subsections attend ≤ 4 days/week with 0 daily overloads and -58.6% non-lunch gap days (162 → 67).',
+    detail: 'All 276 subsections ≤ 4 days/wk (994 total active days, 72 single-event days) with -68.5% non-lunch gap days (162 → 51).',
   },
 ];
 
@@ -60,18 +60,19 @@ const COMPARISON_ROWS = [
   { metric: 'Last-Slot (4:00–5:30 PM) Events (All / Non-Fixed Theory)', v51: '166 (105 theory)', routinly: '62 (0 non-fixed theory)', status: 'improved' },
   { metric: 'Priority Faculty ≥3-Consec Days (26 Active)', v51: '5 (6.2%)', routinly: '0 (0.0%)', status: 'improved' },
   { metric: 'Priority Faculty No-Lunch Days (S3 & S4 Busy)', v51: '7 (8.8%)', routinly: '0 (0.0%)', status: 'improved' },
-  { metric: 'Priority Faculty 1-Room Days / Theory Rooms/Wk', v51: '48.8% / 3.58', routinly: '79.1% / 1.92', status: 'improved' },
-  { metric: 'All Faculty ≥3-Consecutive Slot Days (≥4-Consec)', v51: '132 (57)', routinly: '13 (9)', status: 'improved' },
-  { metric: 'All Faculty No-Lunch Days / Labs Crossing Lunch', v51: '161 / 94', routinly: '38 / 33', status: 'improved' },
-  { metric: 'All Faculty 1-Room Teacher-Days (Theory Rooms/Wk)', v51: '39.5% (5.11)', routinly: '67.3% (3.83)', status: 'improved' },
-  { metric: 'Paired Split-Lab (C1, C2) Same-Day (Same Room)', v51: '56 (41) / 144', routinly: '82 (80) / 150', status: 'improved' },
-  { metric: 'Exact C1–Theory–C2 Sandwiches (Window-A)', v51: '6 (6)', routinly: '62 (61)', status: 'improved' },
-  { metric: 'Subsections Attending ≤ 4 Days / Week', v51: '222 / 276 (80.4%)', routinly: '276 / 276 (100.0%)', status: 'improved' },
+  { metric: 'Priority Faculty 1-Room Days / Theory Rooms/Wk', v51: '48.8% / 3.58', routinly: '85.4% / 1.96', status: 'improved' },
+  { metric: 'All Faculty ≥3-Consecutive Slot Days (≥4-Consec)', v51: '132 (57)', routinly: '8 (5)', status: 'improved' },
+  { metric: 'All Faculty No-Lunch Days / Labs Crossing Lunch', v51: '161 / 94', routinly: '37 / 33', status: 'improved' },
+  { metric: 'All Faculty 1-Room Teacher-Days (Theory Rooms/Wk)', v51: '39.5% (5.11)', routinly: '62.6% (3.99)', status: 'improved' },
+  { metric: 'Paired Split-Lab (C1, C2) Same-Day (Same Room)', v51: '56 (41) / 144', routinly: '67 (64) / 150', status: 'improved' },
+  { metric: 'Exact C1–Theory–C2 Sandwiches (Window-A)', v51: '6 (6)', routinly: '57 (57)', status: 'improved' },
+  { metric: 'Subsections Attending ≤ 4 Days / Week (Total Active Days)', v51: '222 / 276 (80.4%)', routinly: '276 / 276 (994 days)', status: 'improved' },
+  { metric: 'Single-Event Subsection-Days (1-Theory / 1-Lab Only)', v51: '398 (V4.1)', routinly: '72 (39 th / 33 lab)', status: 'improved' },
   { metric: 'Subsection-Days ≥ 5 Slots (Overload Days)', v51: '6', routinly: '0', status: 'improved' },
-  { metric: 'Non-Lunch Awkward Gap Subsection-Days', v51: '162', routinly: '67', status: 'improved' },
-  { metric: 'Subsection Gap Units (C1+C2, Lunch Window {S3,S4})', v51: '651 (437 lunch)', routinly: '570 (431 lunch)', status: 'improved' },
-  { metric: 'Teachers Active Both Sat & Thu / 6-Day Schedules', v51: '22 / 1 (of 195)', routinly: '7 / 0 (of 194)', status: 'improved' },
-  { metric: 'KT 3+ Floor Jumps (metrics.py)', v51: '175 (1.42 avg)', routinly: '121 (1.07 avg)', status: 'improved' },
+  { metric: 'Non-Lunch Awkward Gap Subsection-Days', v51: '162', routinly: '51', status: 'improved' },
+  { metric: 'Subsection Gap Units (C1+C2, Lunch Window {S3,S4})', v51: '651 (437 lunch)', routinly: '527 (404 lunch)', status: 'improved' },
+  { metric: 'Teachers Active Both Sat & Thu / 6-Day / 5-Day', v51: '22 / 1 / 59 (of 195)', routinly: '8 / 0 / 56 (of 194)', status: 'improved' },
+  { metric: 'KT 3+ Floor Jumps (metrics.py)', v51: '175 (1.42 avg)', routinly: '95 (1.02 avg)', status: 'improved' },
 ];
 
 export default function DocsPage() {
@@ -111,9 +112,9 @@ export default function DocsPage() {
             </span>{' '}
             (8 November 2026, 1,629 events) against the{' '}
             <span className="font-medium text-zinc-950 dark:text-zinc-200">
-              Routinly v1.8
+              Routinly v1.9
             </span>{' '}
-            Ergonomic LNS schedule with last-slot minimization (seed 7, 1,637 events).
+            Ergonomic LNS schedule with last-slot floor minimization and active-day compaction (seed 7, 1,637 events).
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -186,7 +187,7 @@ export default function DocsPage() {
                     Official V5.1
                   </th>
                   <th className="px-6 py-4 text-right font-medium text-zinc-950 dark:text-white">
-                    Routinly v1.8
+                    Routinly v1.9
                   </th>
                 </tr>
               </thead>
