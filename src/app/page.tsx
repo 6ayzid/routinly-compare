@@ -33,7 +33,7 @@ import { WifiOff, RefreshCw } from 'lucide-react';
 
 const SYNCED_VERSION_KEY = 'diu_synced_routine_version';
 const VERSION_VIEW_KEY = 'diu_compare_version_view';
-const CACHE_PREFIX = 'diu_cached_compare_v7';
+const CACHE_PREFIX = 'diu_cached_compare_v8';
 
 function purgeOldVersionCaches(activeVersion: string) {
   if (typeof window === 'undefined') return;
