@@ -50,7 +50,10 @@
       "c1_c2_asymmetry_days": 22,
       "lab_course_room_b2b_reuse_pct": 59.6,
       "weekday_load_std": 66.1,
-      "retake_adjacent_batch_collisions": 122
+      "retake_adjacent_batch_collisions": 122,
+      "kt_lobby_rush_peak": 560,
+      "cohort_checkerboard_islands": 75,
+      "cohort_double_lab_days": 9
     },
     "v1.5": {
       "hard_errors": 0,
@@ -100,7 +103,10 @@
       "c1_c2_asymmetry_days": 12,
       "lab_course_room_b2b_reuse_pct": 36.7,
       "weekday_load_std": 43.3,
-      "retake_adjacent_batch_collisions": 126
+      "retake_adjacent_batch_collisions": 126,
+      "kt_lobby_rush_peak": 381,
+      "cohort_checkerboard_islands": 93,
+      "cohort_double_lab_days": 18
     },
     "v1.6": {
       "hard_errors": 0,
@@ -150,7 +156,10 @@
       "c1_c2_asymmetry_days": 8,
       "lab_course_room_b2b_reuse_pct": 45.0,
       "weekday_load_std": 54.5,
-      "retake_adjacent_batch_collisions": 129
+      "retake_adjacent_batch_collisions": 129,
+      "kt_lobby_rush_peak": 424,
+      "cohort_checkerboard_islands": 96,
+      "cohort_double_lab_days": 3
     },
     "v1.7": {
       "hard_errors": 0,
@@ -200,7 +209,10 @@
       "c1_c2_asymmetry_days": 14,
       "lab_course_room_b2b_reuse_pct": 45.6,
       "weekday_load_std": 49.2,
-      "retake_adjacent_batch_collisions": 126
+      "retake_adjacent_batch_collisions": 126,
+      "kt_lobby_rush_peak": 425,
+      "cohort_checkerboard_islands": 85,
+      "cohort_double_lab_days": 7
     },
     "v1.8": {
       "hard_errors": 0,
@@ -250,7 +262,10 @@
       "c1_c2_asymmetry_days": 6,
       "lab_course_room_b2b_reuse_pct": 39.7,
       "weekday_load_std": 45.6,
-      "retake_adjacent_batch_collisions": 117
+      "retake_adjacent_batch_collisions": 117,
+      "kt_lobby_rush_peak": 583,
+      "cohort_checkerboard_islands": 102,
+      "cohort_double_lab_days": 9
     },
     "v1.9": {
       "hard_errors": 0,
@@ -300,7 +315,10 @@
       "c1_c2_asymmetry_days": 14,
       "lab_course_room_b2b_reuse_pct": 40.3,
       "weekday_load_std": 45.8,
-      "retake_adjacent_batch_collisions": 117
+      "retake_adjacent_batch_collisions": 117,
+      "kt_lobby_rush_peak": 583,
+      "cohort_checkerboard_islands": 105,
+      "cohort_double_lab_days": 13
     },
     "v2.0": {
       "hard_errors": 0,
@@ -350,7 +368,63 @@
       "c1_c2_asymmetry_days": 7,
       "lab_course_room_b2b_reuse_pct": 50.0,
       "weekday_load_std": 44.5,
-      "retake_adjacent_batch_collisions": 114
+      "retake_adjacent_batch_collisions": 114,
+      "kt_lobby_rush_peak": 605,
+      "cohort_checkerboard_islands": 93,
+      "cohort_double_lab_days": 13
+    },
+    "v2.1": {
+      "hard_errors": 0,
+      "events_count": 1637,
+      "cohorts_le4_pct": 100.0,
+      "parent_5d_sections": 11,
+      "slot6_total": 62,
+      "slot6_non_fixed_theory": 0,
+      "kt_person_floors_total": 14442,
+      "kt_elevator_riders_ge2_total": 4132,
+      "kt_elevator_peak_directional_surge": 310,
+      "kt_lobby_rush_peak": 583,
+      "kt_total_jumps_3plus": 95,
+      "kt_same_room_b2b_students": 211,
+      "offpeak_active_floors_s6": 29,
+      "kt5_theory_overflow_count": 136,
+      "zero_spare_room_events": 1059,
+      "days_ge3_consec": 11,
+      "days_ge4_consec": 8,
+      "no_lunch_days": 35,
+      "labs_cross_lunch": 33,
+      "span6_days": 11,
+      "clopenings": 10,
+      "non_lunch_gaps": 156,
+      "same_course_b2b_pct": 72.3,
+      "pct_1_room_days": 47.0,
+      "avg_theory_rooms_week": 4.7,
+      "teachers_5_days": 35,
+      "kt_jumps_3plus": 25,
+      "pri_5d": 0,
+      "pri_ge3_consec": 0,
+      "pri_no_lunch": 0,
+      "pri_slot6": 2,
+      "pri_1room_pct": 71.8,
+      "pri_kt_jumps_3plus": 2,
+      "cohort_active_days_total": 1001,
+      "cohort_single_event_days": 92,
+      "cohort_span6_days": 5,
+      "cohort_clopenings": 7,
+      "cohort_checkerboard_islands": 84,
+      "cohort_double_lab_days": 15,
+      "cohort_no_lunch_days": 182,
+      "cohort_4slot_marathon_days": 26,
+      "cohort_non_lunch_gap_days": 98,
+      "cohort_gaps_total": 453,
+      "section_daily_room_hops": 541,
+      "sandwich_total": 65,
+      "pct_same_day": 54.7,
+      "pct_same_room": 51.3,
+      "c1_c2_asymmetry_days": 5,
+      "lab_course_room_b2b_reuse_pct": 59.7,
+      "weekday_load_std": 42.5,
+      "retake_adjacent_batch_collisions": 117
     }
   }
 }

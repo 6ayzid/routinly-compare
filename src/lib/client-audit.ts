@@ -224,11 +224,17 @@ export function computeClientBenchmarks(
   let ktTotalJumps3Plus = 0;
   let stuSameRoomB2b = 0;
   const directionalSurge = new Map<string, number>();
+  const lobbyArrS1 = new Map<string, number>();
+  const lobbyDepLate = new Map<string, number>();
 
   const bumpSurge = (day: string, slot: number, fromFl: number, toFl: number, weight: number) => {
     const dir = toFl > fromFl ? 'UP' : 'DN';
     const k = `${day}|${slot}|${dir}`;
     directionalSurge.set(k, (directionalSurge.get(k) || 0) + weight);
+  };
+  const bumpLobby = (map: Map<string, number>, dayIdx: number, slot: number, weight: number) => {
+    const k = `${dayIdx}|${slot}`;
+    map.set(k, (map.get(k) || 0) + weight);
   };
 
   for (const [t, evs] of byTeacher.entries()) {
@@ -342,6 +348,8 @@ export function computeClientBenchmarks(
   let cohortActiveDaysTotal = 0;
   let cohortSingleEventDays = 0;
   let cohortSpan6Days = 0;
+  let cohortCheckerboardIslands = 0;
+  let cohortDoubleLabDays = 0;
   let cohortClopenings = 0;
   let cohortNoLunchDays = 0;
   let cohortMarathon4 = 0;
@@ -357,6 +365,18 @@ export function computeClientBenchmarks(
   for (const [sec, evs] of bySection.entries()) {
     const parentDays = new Set(evs.map((e) => e.dayIdx));
     if (parentDays.size >= 5) parent5dSections += 1;
+
+    // High-floor (KT 5/8) theory lobby arrivals/departures per parent section
+    for (const e of evs) {
+      if (e.isLab) continue;
+      const fl = inferKtFloor(e.room);
+      if (fl === 5 || fl === 8) {
+        const endSl = e.startSlot + e.duration - 1;
+        if (e.startSlot <= 1 && endSl >= 1) bumpLobby(lobbyArrS1, e.dayIdx, 1, 50);
+        if (e.startSlot <= 5 && endSl === 5) bumpLobby(lobbyDepLate, e.dayIdx, 5, 50);
+        if (e.startSlot <= 6 && endSl >= 6) bumpLobby(lobbyDepLate, e.dayIdx, 6, 50);
+      }
+    }
 
     const subs = Array.from(subBySection.get(sec) || []).sort();
     const cohortIds = subs.length > 0 ? subs : [''];
@@ -378,10 +398,28 @@ export function computeClientBenchmarks(
       if (actDays <= 4) cohortsLe4 += 1;
 
       const sortedDays = Array.from(dMap.keys()).sort((a, b) => a - b);
+      const actDaySet = new Set(sortedDays);
+      for (let dChk = 1; dChk <= 4; dChk++) {
+        if (actDaySet.has(dChk) && !actDaySet.has(dChk - 1) && !actDaySet.has(dChk + 1)) {
+          cohortCheckerboardIslands += 1;
+        }
+      }
       for (let i = 0; i < sortedDays.length; i++) {
         const d = sortedDays[i];
         const devs = dMap.get(d) || [];
         if (devs.length === 1) cohortSingleEventDays += 1;
+        const labDevs = devs.filter((e) => e.isLab);
+        if (labDevs.length >= 2) cohortDoubleLabDays += 1;
+        const grpWeight = sub ? 25 : 50;
+        for (const le of labDevs) {
+          const fl = inferKtFloor(le.room);
+          if (fl === 5 || fl === 8) {
+            const endSl = le.startSlot + le.duration - 1;
+            if (le.startSlot <= 1 && endSl >= 1) bumpLobby(lobbyArrS1, d, 1, grpWeight);
+            if (le.startSlot <= 5 && endSl === 5) bumpLobby(lobbyDepLate, d, 5, grpWeight);
+            if (le.startSlot <= 6 && endSl >= 6) bumpLobby(lobbyDepLate, d, 6, grpWeight);
+          }
+        }
 
         const busy = new Set<number>();
         const slotEv = new Map<number, (typeof devs)[0]>();
@@ -484,6 +522,11 @@ export function computeClientBenchmarks(
   const peakSurge = directionalSurge.size
     ? Math.max(...Array.from(directionalSurge.values()))
     : 0;
+  const lobbyValues = [
+    ...Array.from(lobbyArrS1.values()),
+    ...Array.from(lobbyDepLate.values()),
+  ];
+  const ktLobbyRushPeak = lobbyValues.length ? Math.max(...lobbyValues) : 0;
 
   // Prefer verified embedded hardErrors if provided and local check is 0 or less reliable
   const embeddedHard =
@@ -502,6 +545,7 @@ export function computeClientBenchmarks(
     kt_person_floors_total: ktPersonFloors,
     kt_elevator_riders_ge2_total: ktElevRiders,
     kt_elevator_peak_directional_surge: peakSurge,
+    kt_lobby_rush_peak: ktLobbyRushPeak,
     kt_total_jumps_3plus: ktTotalJumps3Plus,
     kt_same_room_b2b_students: stuSameRoomB2b,
     offpeak_active_floors_s6: s6Floors.size,
@@ -533,6 +577,8 @@ export function computeClientBenchmarks(
     cohort_single_event_days: cohortSingleEventDays,
     cohort_span6_days: cohortSpan6Days,
     cohort_clopenings: cohortClopenings,
+    cohort_checkerboard_islands: cohortCheckerboardIslands,
+    cohort_double_lab_days: cohortDoubleLabDays,
     cohort_no_lunch_days: cohortNoLunchDays,
     cohort_4slot_marathon_days: cohortMarathon4,
     cohort_non_lunch_gap_days: cohortNonLunchGapDays,

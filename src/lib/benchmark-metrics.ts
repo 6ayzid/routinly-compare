@@ -9,6 +9,13 @@ export type BenchmarkCategory =
   | 'students'
   | 'labs';
 
+export type MetricGroupId =
+  | 'rules'
+  | 'faculty'
+  | 'students'
+  | 'labs'
+  | 'campus';
+
 export type MetricDirection = 'lower' | 'higher' | 'neutral';
 export type MetricFormat = 'int' | 'dec1' | 'dec2' | 'pct';
 export type BenchmarkSortMode = 'interesting' | 'impactful' | 'negative' | 'least';
@@ -25,9 +32,17 @@ export interface BenchmarkMetricDef {
   label: string;
   shortHint: string;
   category: BenchmarkCategory;
+  group: MetricGroupId;
   direction: MetricDirection;
   format: MetricFormat;
   importance: number;
+  tradeoffNote?: string;
+}
+
+export interface MetricGroupDef {
+  id: MetricGroupId;
+  title: string;
+  subtitle: string;
 }
 
 export interface MetricComparisonRow {
@@ -44,74 +59,566 @@ export interface MetricComparisonRow {
 }
 
 export const BENCHMARK_CATEGORY_LABELS: Record<BenchmarkCategory, string> = {
-  hard: 'Hard',
-  campus: 'Campus',
+  hard: 'Hard rules',
+  campus: 'Campus & elevators',
   faculty: 'Faculty',
-  senior: 'Senior',
+  senior: 'Senior faculty',
   students: 'Students',
-  labs: 'Labs',
+  labs: 'Split labs & equity',
 };
 
+export const METRIC_GROUPS: MetricGroupDef[] = [
+  {
+    id: 'rules',
+    title: 'Schedule Safety & Hard Rules',
+    subtitle: 'Clashes, weekly coverage, and the 4-day student cohort limit',
+  },
+  {
+    id: 'faculty',
+    title: 'Faculty Workload & Senior Protection',
+    subtitle: 'Burnout, lunch breaks, working days, and senior faculty safeguards',
+  },
+  {
+    id: 'students',
+    title: 'Student Daily Experience',
+    subtitle: 'Campus days, idle waits, lunch breaks, room movement, and fatigue',
+  },
+  {
+    id: 'labs',
+    title: 'Split-Lab Pairing & Fairness',
+    subtitle: 'C1/C2 coordination, lab sandwiches, bench reuse, and weekday balance',
+  },
+  {
+    id: 'campus',
+    title: 'Campus, Elevators & 4:00 PM Floor',
+    subtitle: 'Late-slot clearing, KT vertical traffic, lobby peaks, and room slack',
+  },
+];
+
 export const BENCHMARK_METRICS: BenchmarkMetricDef[] = [
-  // Hard
-  { key: 'hard_errors', label: 'Hard Violations', shortHint: 'verify_schedule.py failures', category: 'hard', direction: 'lower', format: 'int', importance: 10 },
-  { key: 'cohorts_le4_pct', label: 'Subsections <=4d', shortHint: '% of 276 subgroups', category: 'hard', direction: 'higher', format: 'pct', importance: 9 },
-  { key: 'parent_5d_sections', label: '5-Day Sections', shortHint: 'Parent sections on 5 days', category: 'hard', direction: 'lower', format: 'int', importance: 6 },
-  { key: 'events_count', label: 'Scheduled Events', shortHint: 'Total weekly occurrences', category: 'hard', direction: 'neutral', format: 'int', importance: 2 },
+  // 1. Rules & Compliance
+  {
+    key: 'hard_errors',
+    label: 'Schedule rule clashes',
+    shortHint: 'Room, teacher, lab-pool, capacity, or transit violations checked by verifier',
+    category: 'hard',
+    group: 'rules',
+    direction: 'lower',
+    format: 'int',
+    importance: 10,
+  },
+  {
+    key: 'cohorts_le4_pct',
+    label: 'Subsections on ≤4 days/week',
+    shortHint: 'Share of 276 lab subgroups avoiding a 5-day campus week',
+    category: 'hard',
+    group: 'rules',
+    direction: 'higher',
+    format: 'pct',
+    importance: 9,
+  },
+  {
+    key: 'parent_5d_sections',
+    label: 'Parent sections spanning 5 days',
+    shortHint: 'Sections whose combined C1 + C2 timetable still touches 5 days',
+    category: 'hard',
+    group: 'rules',
+    direction: 'lower',
+    format: 'int',
+    importance: 6,
+  },
+  {
+    key: 'events_count',
+    label: 'Weekly class events',
+    shortHint: 'Total scheduled theory and lab occurrences across the department',
+    category: 'hard',
+    group: 'rules',
+    direction: 'neutral',
+    format: 'int',
+    importance: 2,
+  },
 
-  // Campus & Elevators
-  { key: 'slot6_total', label: 'Last-Slot (4:00 PM)', shortHint: 'Exact floor = 62', category: 'campus', direction: 'lower', format: 'int', importance: 10 },
-  { key: 'slot6_non_fixed_theory', label: 'Late Theory (S6)', shortHint: 'Non-fixed theory at 4 PM', category: 'campus', direction: 'lower', format: 'int', importance: 9 },
-  { key: 'kt_person_floors_total', label: 'KT Person-Floors', shortHint: 'Total floors moved / wk', category: 'campus', direction: 'lower', format: 'int', importance: 9 },
-  { key: 'kt_elevator_riders_ge2_total', label: 'Elevator Riders', shortHint: '>=2 flr or G1 trips', category: 'campus', direction: 'lower', format: 'int', importance: 8 },
-  { key: 'kt_elevator_peak_directional_surge', label: 'Peak Elevator Surge', shortHint: 'Worst single-slot rush', category: 'campus', direction: 'lower', format: 'int', importance: 8 },
-  { key: 'kt_total_jumps_3plus', label: 'KT 3+ Floor Jumps', shortHint: 'Students + faculty combined', category: 'campus', direction: 'lower', format: 'int', importance: 8 },
-  { key: 'kt_same_room_b2b_students', label: 'Student Same-Room B2B', shortHint: 'Zero-walk KT transitions', category: 'campus', direction: 'higher', format: 'int', importance: 7 },
-  { key: 'offpeak_active_floors_s6', label: 'S6 Active AC Floors', shortHint: 'Floors cooled at 4 PM', category: 'campus', direction: 'lower', format: 'int', importance: 7 },
-  { key: 'kt5_theory_overflow_count', label: 'KT5 Theory Overflow', shortHint: 'Theory in KT-5xx labs', category: 'campus', direction: 'lower', format: 'int', importance: 6 },
-  { key: 'zero_spare_room_events', label: 'Zero-Spare Peak', shortHint: 'Events w/ 0 backup rooms', category: 'campus', direction: 'lower', format: 'int', importance: 6 },
+  // 2. Faculty Workload
+  {
+    key: 'teachers_5_days',
+    label: 'Teachers working 5 days/week',
+    shortHint: 'Real faculty scheduled on 5 of the 6 teaching days',
+    category: 'faculty',
+    group: 'faculty',
+    direction: 'lower',
+    format: 'int',
+    importance: 9,
+  },
+  {
+    key: 'days_ge3_consec',
+    label: '3+ back-to-back teaching slots',
+    shortHint: 'Teacher-days with 4.5+ continuous hours without a break',
+    category: 'faculty',
+    group: 'faculty',
+    direction: 'lower',
+    format: 'int',
+    importance: 10,
+  },
+  {
+    key: 'days_ge4_consec',
+    label: '4+ back-to-back teaching slots',
+    shortHint: 'Teacher-days with 6+ continuous hours without a break',
+    category: 'faculty',
+    group: 'faculty',
+    direction: 'lower',
+    format: 'int',
+    importance: 9,
+  },
+  {
+    key: 'no_lunch_days',
+    label: 'Teachers missing lunch break',
+    shortHint: 'Teacher-days booked across both 11:30 AM and 1:00 PM slots',
+    category: 'faculty',
+    group: 'faculty',
+    direction: 'lower',
+    format: 'int',
+    importance: 10,
+  },
+  {
+    key: 'labs_cross_lunch',
+    label: 'Labs crossing the lunch window',
+    shortHint: '3-hour labs running from 11:30 AM through 2:30 PM',
+    category: 'faculty',
+    group: 'faculty',
+    direction: 'lower',
+    format: 'int',
+    importance: 8,
+  },
+  {
+    key: 'span6_days',
+    label: 'Full-day teacher spans',
+    shortHint: 'Teacher-days stretching from 8:30 AM all the way to 5:30 PM',
+    category: 'faculty',
+    group: 'faculty',
+    direction: 'lower',
+    format: 'int',
+    importance: 8,
+  },
+  {
+    key: 'clopenings',
+    label: 'Late-to-early turnarounds',
+    shortHint: 'Teachers ending at 5:30 PM and starting at 8:30 AM the next day',
+    category: 'faculty',
+    group: 'faculty',
+    direction: 'lower',
+    format: 'int',
+    importance: 7,
+  },
+  {
+    key: 'non_lunch_gaps',
+    label: 'Faculty idle gaps (non-lunch)',
+    shortHint: 'Unwanted waiting slots outside the 11:30 AM–2:30 PM lunch break',
+    category: 'faculty',
+    group: 'faculty',
+    direction: 'lower',
+    format: 'int',
+    importance: 7,
+  },
+  {
+    key: 'same_course_b2b_pct',
+    label: 'Same-course back-to-back teaching',
+    shortHint: 'Share of consecutive teacher classes reusing the same lecture prep',
+    category: 'faculty',
+    group: 'faculty',
+    direction: 'higher',
+    format: 'pct',
+    importance: 7,
+  },
+  {
+    key: 'pct_1_room_days',
+    label: 'Single-room teacher-days',
+    shortHint: 'Share of teaching days where faculty never change rooms',
+    category: 'faculty',
+    group: 'faculty',
+    direction: 'higher',
+    format: 'pct',
+    importance: 7,
+  },
+  {
+    key: 'avg_theory_rooms_week',
+    label: 'Avg theory rooms per teacher/week',
+    shortHint: 'Distinct classrooms visited weekly for theory lectures',
+    category: 'faculty',
+    group: 'faculty',
+    direction: 'lower',
+    format: 'dec2',
+    importance: 6,
+  },
+  {
+    key: 'kt_jumps_3plus',
+    label: 'Faculty 3+ floor jumps',
+    shortHint: 'Back-to-back KT classes separated by 3 or more floors',
+    category: 'faculty',
+    group: 'faculty',
+    direction: 'lower',
+    format: 'int',
+    importance: 7,
+  },
 
-  // Faculty
-  { key: 'days_ge3_consec', label: '>=3 Consec Slots', shortHint: 'Faculty fatigue days', category: 'faculty', direction: 'lower', format: 'int', importance: 10 },
-  { key: 'days_ge4_consec', label: '>=4 Consec Slots', shortHint: 'Extreme burnout days', category: 'faculty', direction: 'lower', format: 'int', importance: 9 },
-  { key: 'no_lunch_days', label: 'Faculty No-Lunch', shortHint: 'Both S3 & S4 busy', category: 'faculty', direction: 'lower', format: 'int', importance: 10 },
-  { key: 'labs_cross_lunch', label: 'Cross-Lunch Labs', shortHint: 'Labs spanning 11:30-2:30', category: 'faculty', direction: 'lower', format: 'int', importance: 8 },
-  { key: 'span6_days', label: 'Faculty Span-6', shortHint: '8:30 AM to 5:30 PM days', category: 'faculty', direction: 'lower', format: 'int', importance: 8 },
-  { key: 'clopenings', label: 'Faculty Clopenings', shortHint: 'S6 followed by S1 next day', category: 'faculty', direction: 'lower', format: 'int', importance: 7 },
-  { key: 'non_lunch_gaps', label: 'Faculty Idle Gaps', shortHint: 'Non-lunch wait slots', category: 'faculty', direction: 'lower', format: 'int', importance: 7 },
-  { key: 'same_course_b2b_pct', label: 'Same-Course B2B', shortHint: '% back-to-back prep reuse', category: 'faculty', direction: 'higher', format: 'pct', importance: 7 },
-  { key: 'pct_1_room_days', label: '1-Room Teacher Days', shortHint: 'Zero room switches / day', category: 'faculty', direction: 'higher', format: 'pct', importance: 7 },
-  { key: 'avg_theory_rooms_week', label: 'Avg Rooms / Wk', shortHint: 'Theory rooms per teacher', category: 'faculty', direction: 'lower', format: 'dec2', importance: 6 },
-  { key: 'teachers_5_days', label: '5-Day Teachers', shortHint: 'Active 5 days/wk', category: 'faculty', direction: 'lower', format: 'int', importance: 8 },
-  { key: 'kt_jumps_3plus', label: 'Faculty 3+ Jumps', shortHint: 'KT jumps >=3 floors', category: 'faculty', direction: 'lower', format: 'int', importance: 7 },
+  // 2b. Senior / Priority Faculty (same group, distinct category)
+  {
+    key: 'pri_5d',
+    label: 'Senior faculty on 5 days/week',
+    shortHint: 'Priority faculty scheduled across 5 teaching days',
+    category: 'senior',
+    group: 'faculty',
+    direction: 'lower',
+    format: 'int',
+    importance: 9,
+  },
+  {
+    key: 'pri_ge3_consec',
+    label: 'Senior 3+ back-to-back days',
+    shortHint: 'Priority faculty-days with 4.5+ hours straight',
+    category: 'senior',
+    group: 'faculty',
+    direction: 'lower',
+    format: 'int',
+    importance: 9,
+  },
+  {
+    key: 'pri_no_lunch',
+    label: 'Senior faculty missing lunch',
+    shortHint: 'Priority faculty-days booked across both 11:30 AM and 1:00 PM',
+    category: 'senior',
+    group: 'faculty',
+    direction: 'lower',
+    format: 'int',
+    importance: 9,
+  },
+  {
+    key: 'pri_slot6',
+    label: 'Senior 4:00 PM classes',
+    shortHint: 'Priority faculty assigned to the late 4:00–5:30 PM slot (2 are fixed)',
+    category: 'senior',
+    group: 'faculty',
+    direction: 'lower',
+    format: 'int',
+    importance: 8,
+  },
+  {
+    key: 'pri_1room_pct',
+    label: 'Senior single-room days',
+    shortHint: 'Share of priority faculty-days staying in one classroom',
+    category: 'senior',
+    group: 'faculty',
+    direction: 'higher',
+    format: 'pct',
+    importance: 8,
+  },
+  {
+    key: 'pri_kt_jumps_3plus',
+    label: 'Senior 3+ floor jumps',
+    shortHint: 'Priority faculty KT room transitions of 3+ floors',
+    category: 'senior',
+    group: 'faculty',
+    direction: 'lower',
+    format: 'int',
+    importance: 7,
+  },
 
-  // Senior (Priority)
-  { key: 'pri_5d', label: 'Senior 5-Day', shortHint: 'Priority faculty >=5 days', category: 'senior', direction: 'lower', format: 'int', importance: 9 },
-  { key: 'pri_ge3_consec', label: 'Senior >=3 Consec', shortHint: 'Priority fatigue days', category: 'senior', direction: 'lower', format: 'int', importance: 9 },
-  { key: 'pri_no_lunch', label: 'Senior No-Lunch', shortHint: 'Priority missed lunch', category: 'senior', direction: 'lower', format: 'int', importance: 9 },
-  { key: 'pri_slot6', label: 'Senior Late (S6)', shortHint: '4:00 PM priority classes', category: 'senior', direction: 'lower', format: 'int', importance: 8 },
-  { key: 'pri_1room_pct', label: 'Senior 1-Room Days', shortHint: 'Priority single-room %', category: 'senior', direction: 'higher', format: 'pct', importance: 8 },
-  { key: 'pri_kt_jumps_3plus', label: 'Senior 3+ Jumps', shortHint: 'Priority KT floor jumps', category: 'senior', direction: 'lower', format: 'int', importance: 7 },
+  // 3. Student Daily Experience
+  {
+    key: 'cohort_active_days_total',
+    label: 'Total active cohort-days',
+    shortHint: 'Sum of weekly campus days across all 276 student subgroups',
+    category: 'students',
+    group: 'students',
+    direction: 'lower',
+    format: 'int',
+    importance: 8,
+  },
+  {
+    key: 'cohort_single_event_days',
+    label: 'One-event commute days',
+    shortHint: 'Subgroup days requiring travel for just 1 class or 1 lab',
+    category: 'students',
+    group: 'students',
+    direction: 'lower',
+    format: 'int',
+    importance: 9,
+  },
+  {
+    key: 'cohort_gaps_total',
+    label: 'Total student idle gaps',
+    shortHint: 'All empty slots between a subgroup’s first and last class of the day',
+    category: 'students',
+    group: 'students',
+    direction: 'lower',
+    format: 'int',
+    importance: 7,
+  },
+  {
+    key: 'cohort_non_lunch_gap_days',
+    label: 'Non-lunch wait days',
+    shortHint: 'Subgroup days with awkward idle gaps outside the lunch window',
+    category: 'students',
+    group: 'students',
+    direction: 'lower',
+    format: 'int',
+    importance: 8,
+  },
+  {
+    key: 'cohort_no_lunch_days',
+    label: 'Students missing lunch break',
+    shortHint: 'Subgroup days booked across both 11:30 AM and 1:00 PM slots',
+    category: 'students',
+    group: 'students',
+    direction: 'lower',
+    format: 'int',
+    importance: 8,
+  },
+  {
+    key: 'cohort_4slot_marathon_days',
+    label: '4-slot marathon days',
+    shortHint: 'Subgroup days with 6 hours of classes in a single day',
+    category: 'students',
+    group: 'students',
+    direction: 'lower',
+    format: 'int',
+    importance: 8,
+  },
+  {
+    key: 'cohort_span6_days',
+    label: 'Full-day student spans',
+    shortHint: 'Subgroup days stretching from 8:30 AM to 5:30 PM',
+    category: 'students',
+    group: 'students',
+    direction: 'lower',
+    format: 'int',
+    importance: 8,
+  },
+  {
+    key: 'cohort_clopenings',
+    label: 'Late-to-early student turnarounds',
+    shortHint: 'Subgroups finishing at 5:30 PM and returning at 8:30 AM next morning',
+    category: 'students',
+    group: 'students',
+    direction: 'lower',
+    format: 'int',
+    importance: 7,
+  },
+  {
+    key: 'section_daily_room_hops',
+    label: 'Daily section room switches',
+    shortHint: 'Total room changes made between classes across all sections',
+    category: 'students',
+    group: 'students',
+    direction: 'lower',
+    format: 'int',
+    importance: 7,
+  },
+  {
+    key: 'cohort_checkerboard_islands',
+    label: 'Isolated campus days',
+    shortHint: 'Active day stranded between two days off (Mon–Thu checkerboard pattern)',
+    category: 'students',
+    group: 'students',
+    direction: 'lower',
+    format: 'int',
+    importance: 7,
+  },
+  {
+    key: 'cohort_double_lab_days',
+    label: 'Double-lab student days',
+    shortHint: 'Subgroup days containing two separate 3-hour labs',
+    category: 'students',
+    group: 'students',
+    direction: 'lower',
+    format: 'int',
+    importance: 7,
+  },
 
-  // Students
-  { key: 'cohort_active_days_total', label: 'Active Cohort-Days', shortHint: 'Sum of subgroup days/wk', category: 'students', direction: 'lower', format: 'int', importance: 8 },
-  { key: 'cohort_single_event_days', label: '1-Event Days', shortHint: 'Single class/lab commutes', category: 'students', direction: 'lower', format: 'int', importance: 8 },
-  { key: 'cohort_span6_days', label: 'Student Span-6', shortHint: '8:30 AM to 5:30 PM days', category: 'students', direction: 'lower', format: 'int', importance: 8 },
-  { key: 'cohort_clopenings', label: 'Student Clopenings', shortHint: 'S6 -> S1 next morning', category: 'students', direction: 'lower', format: 'int', importance: 7 },
-  { key: 'cohort_no_lunch_days', label: 'Student No-Lunch', shortHint: 'Both S3 & S4 busy', category: 'students', direction: 'lower', format: 'int', importance: 8 },
-  { key: 'cohort_4slot_marathon_days', label: '4-Slot Marathons', shortHint: '6-hour continuous days', category: 'students', direction: 'lower', format: 'int', importance: 8 },
-  { key: 'cohort_non_lunch_gap_days', label: 'Awkward Gap Days', shortHint: 'Non-lunch wait days', category: 'students', direction: 'lower', format: 'int', importance: 7 },
-  { key: 'cohort_gaps_total', label: 'Total Cohort Gaps', shortHint: 'All idle student slots', category: 'students', direction: 'lower', format: 'int', importance: 7 },
-  { key: 'section_daily_room_hops', label: 'Section Room Hops', shortHint: 'Room switches per day', category: 'students', direction: 'lower', format: 'int', importance: 6 },
+  // 4. Split-Lab Pairing & Fairness
+  {
+    key: 'sandwich_total',
+    label: 'C1–Theory–C2 lab sandwiches',
+    shortHint: 'Lab pairs scheduled neatly around their shared theory lecture',
+    category: 'labs',
+    group: 'labs',
+    direction: 'higher',
+    format: 'int',
+    importance: 9,
+  },
+  {
+    key: 'pct_same_day',
+    label: 'Split labs on the same day',
+    shortHint: 'Share of C1/C2 lab pairs scheduled on the same weekday',
+    category: 'labs',
+    group: 'labs',
+    direction: 'higher',
+    format: 'pct',
+    importance: 8,
+  },
+  {
+    key: 'pct_same_room',
+    label: 'Split labs in the same room',
+    shortHint: 'Share of C1/C2 lab pairs sharing one lab room on the same day',
+    category: 'labs',
+    group: 'labs',
+    direction: 'higher',
+    format: 'pct',
+    importance: 7,
+  },
+  {
+    key: 'c1_c2_asymmetry_days',
+    label: 'C1 vs C2 active-day gap',
+    shortHint: 'Total difference in weekly campus days between sibling subgroups',
+    category: 'labs',
+    group: 'labs',
+    direction: 'lower',
+    format: 'int',
+    importance: 7,
+  },
+  {
+    key: 'lab_course_room_b2b_reuse_pct',
+    label: 'Lab bench back-to-back reuse',
+    shortHint: 'Consecutive sessions in the same lab keeping the same course setup',
+    category: 'labs',
+    group: 'labs',
+    direction: 'higher',
+    format: 'pct',
+    importance: 6,
+  },
+  {
+    key: 'weekday_load_std',
+    label: 'Weekday load spread (std dev)',
+    shortHint: 'Lower values balance class count evenly from Saturday to Thursday',
+    category: 'labs',
+    group: 'labs',
+    direction: 'lower',
+    format: 'dec1',
+    importance: 7,
+  },
+  {
+    key: 'retake_adjacent_batch_collisions',
+    label: 'Retake adjacent-batch overlaps',
+    shortHint: 'Retake slots conflicting with the next older batch’s core classes',
+    category: 'labs',
+    group: 'labs',
+    direction: 'lower',
+    format: 'int',
+    importance: 6,
+  },
 
-  // Labs & Balance
-  { key: 'sandwich_total', label: 'Lab Sandwiches', shortHint: 'C1-Theory-C2 blocks', category: 'labs', direction: 'higher', format: 'int', importance: 9 },
-  { key: 'pct_same_day', label: 'Split-Lab Same Day', shortHint: '% C1 & C2 paired', category: 'labs', direction: 'higher', format: 'pct', importance: 7 },
-  { key: 'pct_same_room', label: 'Split-Lab Same Room', shortHint: '% C1 & C2 shared room', category: 'labs', direction: 'higher', format: 'pct', importance: 6 },
-  { key: 'c1_c2_asymmetry_days', label: 'C1/C2 Day Asymmetry', shortHint: 'Unequal active days', category: 'labs', direction: 'lower', format: 'int', importance: 7 },
-  { key: 'lab_course_room_b2b_reuse_pct', label: 'Lab Bench Reuse', shortHint: '% B2B same lab room', category: 'labs', direction: 'higher', format: 'pct', importance: 6 },
-  { key: 'weekday_load_std', label: 'Weekday Load Std', shortHint: 'Lower = even campus days', category: 'labs', direction: 'lower', format: 'dec1', importance: 7 },
-  { key: 'retake_adjacent_batch_collisions', label: 'Retake Collisions', shortHint: 'Adjacent batch overlaps', category: 'labs', direction: 'lower', format: 'int', importance: 6 },
+  // 5. Campus, Elevators & 4 PM Floor
+  {
+    key: 'slot6_total',
+    label: '4:00 PM late classes',
+    shortHint: 'Classes in the 4:00–5:30 PM slot (exact physical minimum is 62)',
+    category: 'campus',
+    group: 'campus',
+    direction: 'lower',
+    format: 'int',
+    importance: 10,
+  },
+  {
+    key: 'slot6_non_fixed_theory',
+    label: 'Movable 4:00 PM theory classes',
+    shortHint: 'Non-fixed theory lectures left in the final slot of the day',
+    category: 'campus',
+    group: 'campus',
+    direction: 'lower',
+    format: 'int',
+    importance: 9,
+  },
+  {
+    key: 'kt_person_floors_total',
+    label: 'KT person-floors moved/week',
+    shortHint: 'Headcount-weighted floor climbs and descents across KT building',
+    category: 'campus',
+    group: 'campus',
+    direction: 'lower',
+    format: 'int',
+    importance: 9,
+  },
+  {
+    key: 'kt_elevator_riders_ge2_total',
+    label: 'Weekly KT elevator trips',
+    shortHint: 'Back-to-back moves of 2+ floors or involving the G1 basement',
+    category: 'campus',
+    group: 'campus',
+    direction: 'lower',
+    format: 'int',
+    importance: 8,
+  },
+  {
+    key: 'kt_elevator_peak_directional_surge',
+    label: 'Peak directional elevator rush',
+    shortHint: 'Highest single-slot rider volume moving one way (up or down)',
+    category: 'campus',
+    group: 'campus',
+    direction: 'lower',
+    format: 'int',
+    importance: 8,
+  },
+  {
+    key: 'kt_lobby_rush_peak',
+    label: 'High-floor lobby rush peak',
+    shortHint: 'Peak arrivals/departures for KT floors 5 & 8 at 8:30 AM or dismissal',
+    category: 'campus',
+    group: 'campus',
+    direction: 'lower',
+    format: 'int',
+    importance: 7,
+  },
+  {
+    key: 'kt_total_jumps_3plus',
+    label: 'Combined 3+ floor jumps',
+    shortHint: 'Student and faculty transitions jumping 3+ KT floors back-to-back',
+    category: 'campus',
+    group: 'campus',
+    direction: 'lower',
+    format: 'int',
+    importance: 8,
+  },
+  {
+    key: 'kt_same_room_b2b_students',
+    label: 'Student same-room back-to-back',
+    shortHint: 'Consecutive KT classes staying in the exact same room (zero walk)',
+    category: 'campus',
+    group: 'campus',
+    direction: 'higher',
+    format: 'int',
+    importance: 7,
+  },
+  {
+    key: 'offpeak_active_floors_s6',
+    label: 'Floors cooled at 4:00 PM',
+    shortHint: 'KT floor-days kept active (AC/lights on) during the late 4:00 PM slot',
+    category: 'campus',
+    group: 'campus',
+    direction: 'lower',
+    format: 'int',
+    importance: 7,
+  },
+  {
+    key: 'kt5_theory_overflow_count',
+    label: 'Theory classes in KT-5xx labs',
+    shortHint: 'Borrowed 50-seat KT5 rooms that keep 4:00 PM theory down to 0',
+    category: 'campus',
+    group: 'campus',
+    direction: 'lower',
+    format: 'int',
+    importance: 6,
+    tradeoffNote: '4 PM floor trade-off',
+  },
+  {
+    key: 'zero_spare_room_events',
+    label: 'Peak slots with 0 spare rooms',
+    shortHint: 'Events scheduled when their room pool is 100% full in slots 1–5',
+    category: 'campus',
+    group: 'campus',
+    direction: 'lower',
+    format: 'int',
+    importance: 6,
+    tradeoffNote: '4 PM floor trade-off',
+  },
 ];
 
 type VersionsBenchMap = Record<string, Record<string, number>>;
@@ -150,10 +657,10 @@ export function formatDeltaLabel(
   targetVal: number
 ): string {
   const diff = targetVal - baseVal;
-  if (Math.abs(diff) < 1e-6) return '0%';
+  if (Math.abs(diff) < 1e-6) return 'No change';
 
   if (metric.format === 'pct') {
-    return `${diff > 0 ? '+' : ''}${diff.toFixed(1)}pp`;
+    return `${diff > 0 ? '+' : ''}${diff.toFixed(1)} pp`;
   }
   if (targetVal === 0 && baseVal > 0) return '→ 0';
   if (baseVal === 0 && targetVal > 0) return `+${formatMetricValue(targetVal, metric.format)}`;
@@ -203,6 +710,14 @@ export function computeMetricComparison(
     value: getBenchmarkValue(vid, metric.key, customVersions),
   }));
 
+  const magScale =
+    metric.format === 'int'
+      ? Math.min(
+          1,
+          Math.max(0.4, Math.log10(Math.max(Math.abs(baseVal), Math.abs(targetVal)) + 1) / Math.log10(25))
+        )
+      : 1;
+
   return {
     metric,
     baseVal,
@@ -211,7 +726,7 @@ export function computeMetricComparison(
     outcome,
     signedImpact,
     deltaLabel: formatDeltaLabel(metric, baseVal, targetVal),
-    interestingScore: Math.abs(signedImpact) * metric.importance,
+    interestingScore: Math.abs(signedImpact) * metric.importance * magScale,
     impactfulScore: signedImpact * (0.6 + 0.04 * metric.importance),
     series,
   };
@@ -259,6 +774,97 @@ export function sortMetricComparisons(
     }
   });
   return copy;
+}
+
+export function selectVerdictHighlights(
+  rows: MetricComparisonRow[]
+): MetricComparisonRow[] {
+  const byKey = new Map(rows.map((r) => [r.metric.key, r]));
+  const isZeroDrop = (r: MetricComparisonRow) => r.targetVal === 0 && r.baseVal > 0;
+  const used = new Set<string>();
+  const picked: MetricComparisonRow[] = [];
+  let zeroCount = 0;
+
+  const tryPick = (keys: string[]) => {
+    for (const k of keys) {
+      const r = byKey.get(k);
+      if (!r || used.has(k) || r.outcome === 'tie') continue;
+      if (isZeroDrop(r) && zeroCount >= 1) continue;
+      used.add(k);
+      if (isZeroDrop(r)) zeroCount += 1;
+      picked.push(r);
+      return true;
+    }
+    return false;
+  };
+
+  // Slot 1: Schedule safety (or top split-lab swing when comparing two clash-free builds)
+  tryPick(['hard_errors', 'sandwich_total', 'pct_same_day', 'cohorts_le4_pct']);
+  // Slot 2: Most-felt faculty workload change
+  tryPick(['teachers_5_days', 'no_lunch_days', 'days_ge3_consec', 'non_lunch_gaps', 'pri_1room_pct']);
+  // Slot 3: Most-felt student / lab change
+  tryPick(['cohort_single_event_days', 'sandwich_total', 'cohort_gaps_total', 'cohort_active_days_total', 'pct_same_day']);
+  // Slot 4: Late-slot / campus / elevator change
+  tryPick(['slot6_total', 'kt_elevator_riders_ge2_total', 'section_daily_room_hops', 'kt_person_floors_total', 'lab_course_room_b2b_reuse_pct']);
+
+  // Fallback fill if fewer than 4 moved (e.g., identical pair)
+  if (picked.length < 4) {
+    const remaining = sortMetricComparisons(
+      rows.filter((r) => r.metric.direction !== 'neutral' && !used.has(r.metric.key)),
+      'interesting'
+    );
+    for (const r of remaining) {
+      if (picked.length >= 4) break;
+      if (isZeroDrop(r) && zeroCount >= 1) continue;
+      used.add(r.metric.key);
+      if (isZeroDrop(r)) zeroCount += 1;
+      picked.push(r);
+    }
+  }
+  if (picked.length < 4) {
+    for (const r of rows) {
+      if (picked.length >= 4) break;
+      if (r.metric.direction !== 'neutral' && !used.has(r.metric.key)) {
+        used.add(r.metric.key);
+        picked.push(r);
+      }
+    }
+  }
+
+  return picked;
+}
+
+export function buildVerdictSummary(
+  baseLabel: string,
+  targetLabel: string,
+  rows: MetricComparisonRow[]
+): string {
+  const scored = rows.filter((r) => r.metric.direction !== 'neutral');
+  const better = scored.filter((r) => r.outcome === 'better').length;
+  const worse = scored.filter((r) => r.outcome === 'worse');
+  const tie = scored.filter((r) => r.outcome === 'tie').length;
+
+  if (better === 0 && worse.length === 0) {
+    return `${baseLabel} and ${targetLabel} score identically across all ${scored.length} tracked metrics.`;
+  }
+
+  const tradeoffWorse = worse.filter((r) => Boolean(r.metric.tradeoffNote)).length;
+  const otherWorse = worse.length - tradeoffWorse;
+
+  const parts = [`${targetLabel} improves ${better} of ${scored.length} metrics over ${baseLabel}`];
+  if (tie > 0) parts.push(`${tie} unchanged`);
+  if (worse.length > 0) {
+    if (tradeoffWorse > 0 && otherWorse > 0) {
+      parts.push(`${worse.length} worse (${tradeoffWorse} from emptying 4:00 PM)`);
+    } else if (tradeoffWorse > 0) {
+      parts.push(`${worse.length} worse (from emptying 4:00 PM)`);
+    } else {
+      parts.push(`${worse.length} worse`);
+    }
+  } else {
+    parts.push('0 regressions');
+  }
+  return `${parts.join(', ')}.`;
 }
 
 export function getRowRange(

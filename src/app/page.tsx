@@ -55,7 +55,7 @@ const SYNCED_VERSION_KEY = 'diu_synced_routine_version';
 const VERSION_VIEW_KEY = 'diu_compare_version_view';
 const BASE_VERSION_KEY = 'diu_compare_base_version';
 const TARGET_VERSION_KEY = 'diu_compare_target_version';
-const CACHE_PREFIX = 'diu_cached_compare_v11';
+const CACHE_PREFIX = 'diu_cached_compare_v12';
 
 function purgeOldVersionCaches(activeVersion: string) {
   if (typeof window === 'undefined') return;

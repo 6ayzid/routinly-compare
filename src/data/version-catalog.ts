@@ -1,5 +1,6 @@
 export type RoutineVersionId =
   | 'official-v5.1'
+  | 'v2.1'
   | 'v2.0'
   | 'v1.9'
   | 'v1.8'
@@ -23,12 +24,21 @@ export interface RoutineVersionMeta {
 
 export const ROUTINE_VERSIONS: RoutineVersionMeta[] = [
   {
+    id: 'v2.1',
+    label: 'Routinly v2.1',
+    shortLabel: 'v2.1',
+    tag: 'Latest · 35 5d Tea · 65 Sandwiches',
+    isOfficial: false,
+    isLatest: true,
+    order: 7,
+  },
+  {
     id: 'v2.0',
     label: 'Routinly v2.0',
     shortLabel: 'v2.0',
-    tag: 'Latest · Elevators & Equity',
+    tag: 'Elevators & Equity',
     isOfficial: false,
-    isLatest: true,
+    isLatest: false,
     order: 6,
   },
   {
@@ -95,10 +105,11 @@ export const EVOLUTION_ORDER: RoutineVersionId[] = [
   'v1.8',
   'v1.9',
   'v2.0',
+  'v2.1',
 ];
 
 export const DEFAULT_BASE_VERSION_ID: RoutineVersionId = 'official-v5.1';
-export const DEFAULT_TARGET_VERSION_ID: RoutineVersionId = 'v2.0';
+export const DEFAULT_TARGET_VERSION_ID: RoutineVersionId = 'v2.1';
 
 const VERSION_MAP = new Map<string, RoutineVersionMeta>(
   ROUTINE_VERSIONS.map((v) => [v.id, v])
@@ -129,7 +140,7 @@ export function normalizeVersionId(
     return 'official-v5.1';
   }
   if (trimmed === 'new' || trimmed === 'latest') {
-    return 'v2.0';
+    return 'v2.1';
   }
   if (isValidVersionId(trimmed)) return trimmed;
   if (isValidVersionId(id)) return id;
