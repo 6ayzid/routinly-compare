@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { DoorOpen, Search, BookOpen } from 'lucide-react';
+import { DoorOpen, Search, GitCompareArrows } from 'lucide-react';
 import { SectionMeta, ActiveRoutineTarget, CompareState } from '@/types/schedule';
 
 interface StickySyncBarProps {
@@ -14,6 +14,7 @@ interface StickySyncBarProps {
   onOpenSectionPicker: () => void;
   onOpenComparePicker?: () => void;
   onOpenRoomFinder?: () => void;
+  comparisonHref?: string;
 }
 
 export function StickySyncBar({
@@ -23,6 +24,7 @@ export function StickySyncBar({
   hasSavedPreference = true,
   onOpenSectionPicker,
   onOpenRoomFinder,
+  comparisonHref = '/comparison',
 }: StickySyncBarProps) {
   const isFaculty = activeTarget?.type === 'faculty';
   const faculty = isFaculty ? activeTarget.faculty : null;
@@ -97,12 +99,12 @@ export function StickySyncBar({
           )}
 
           <Link
-            href="/docs"
-            aria-label="View Routinly Optimization Report and Benchmarks"
+            href={comparisonHref}
+            aria-label="Open Benchmark Comparison"
             className="flex items-center gap-1.5 h-[36px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100 px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer shadow-xs shrink-0"
           >
-            <BookOpen className="h-3.5 w-3.5 text-blue-400 dark:text-blue-600" />
-            <span>Report</span>
+            <GitCompareArrows className="h-3.5 w-3.5 text-blue-400 dark:text-blue-600" />
+            <span>Compare</span>
           </Link>
         </div>
       </div>

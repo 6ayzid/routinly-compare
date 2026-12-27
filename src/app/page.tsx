@@ -29,11 +29,33 @@ import {
   VersionViewMode,
 } from '@/types/schedule';
 import { ClassEventOverride } from '@/types/events';
+import {
+  AnyRoutineVersionId,
+  CustomVersionId,
+  DEFAULT_BASE_VERSION_ID,
+  DEFAULT_TARGET_VERSION_ID,
+  getAnyVersionMeta,
+  isCustomVersionId,
+  normalizeAnyVersionId,
+} from '@/data/version-catalog';
+import {
+  CUSTOM_ROUTINES_EVENT,
+  CustomRoutineRecord,
+  customRecordToMeta,
+  deleteCustomRoutine,
+  getCustomFacultyClasses,
+  getCustomSectionClasses,
+  listCustomRoutines,
+  parseCustomRoutineFile,
+  saveCustomRoutine,
+} from '@/lib/custom-routine';
 import { WifiOff, RefreshCw } from 'lucide-react';
 
 const SYNCED_VERSION_KEY = 'diu_synced_routine_version';
 const VERSION_VIEW_KEY = 'diu_compare_version_view';
-const CACHE_PREFIX = 'diu_cached_compare_v10';
+const BASE_VERSION_KEY = 'diu_compare_base_version';
+const TARGET_VERSION_KEY = 'diu_compare_target_version';
+const CACHE_PREFIX = 'diu_cached_compare_v11';
 
 function purgeOldVersionCaches(activeVersion: string) {
   if (typeof window === 'undefined') return;
@@ -73,6 +95,10 @@ export default function Home() {
   // 2. View Mode & Version Toggle (SSR-safe static defaults hydrated on mount)
   const viewMode = 'matrix';
   const [versionView, setVersionView] = useState<VersionViewMode>('both');
+  const [baseVersionId, setBaseVersionId] = useState<AnyRoutineVersionId>(DEFAULT_BASE_VERSION_ID);
+  const [targetVersionId, setTargetVersionId] = useState<AnyRoutineVersionId>(DEFAULT_TARGET_VERSION_ID);
+  const [customRoutines, setCustomRoutines] = useState<CustomRoutineRecord[]>([]);
+  const [customLoaded, setCustomLoaded] = useState(false);
   const [activeDay, setActiveDay] = useState<DayOfWeek>('SATURDAY');
 
   // 3. Modal Dialog Controls
@@ -202,6 +228,13 @@ export default function Home() {
             setVersionView(savedView);
           }
         }
+
+        const urlBase = params.get('base');
+        const urlTarget = params.get('target');
+        const savedBase = localStorage.getItem(BASE_VERSION_KEY);
+        const savedTarget = localStorage.getItem(TARGET_VERSION_KEY);
+        setBaseVersionId(normalizeAnyVersionId(urlBase || savedBase, DEFAULT_BASE_VERSION_ID));
+        setTargetVersionId(normalizeAnyVersionId(urlTarget || savedTarget, DEFAULT_TARGET_VERSION_ID));
       }
 
       let resolvedTarget: ActiveRoutineTarget | null = null;
@@ -375,6 +408,87 @@ export default function Home() {
     }
   }, []);
 
+  const persistVersionPair = useCallback((nextBase: AnyRoutineVersionId, nextTarget: AnyRoutineVersionId) => {
+    try {
+      localStorage.setItem(BASE_VERSION_KEY, nextBase);
+      localStorage.setItem(TARGET_VERSION_KEY, nextTarget);
+      if (typeof window !== 'undefined') {
+        const newUrl = new URL(window.location.href);
+        newUrl.searchParams.set('base', nextBase);
+        newUrl.searchParams.set('target', nextTarget);
+        window.history.replaceState({}, '', newUrl.toString());
+      }
+    } catch {
+      // Ignore storage / history errors
+    }
+  }, []);
+
+  const handleBaseVersionChange = useCallback(
+    (nextBase: AnyRoutineVersionId) => {
+      setBaseVersionId(nextBase);
+      persistVersionPair(nextBase, targetVersionId);
+    },
+    [persistVersionPair, targetVersionId]
+  );
+
+  const handleTargetVersionChange = useCallback(
+    (nextTarget: AnyRoutineVersionId) => {
+      setTargetVersionId(nextTarget);
+      persistVersionPair(baseVersionId, nextTarget);
+    },
+    [persistVersionPair, baseVersionId]
+  );
+
+  const handleImportCustomJson = useCallback(
+    async (file: File) => {
+      const rec = await parseCustomRoutineFile(file);
+      await saveCustomRoutine(rec);
+      const nextList = await listCustomRoutines();
+      setCustomRoutines(nextList);
+      setTargetVersionId(rec.id);
+      persistVersionPair(baseVersionId, rec.id);
+      setReloadTrigger((p) => p + 1);
+    },
+    [baseVersionId, persistVersionPair]
+  );
+
+  const handleDeleteCustomJson = useCallback(
+    async (id: CustomVersionId) => {
+      await deleteCustomRoutine(id);
+      const nextList = await listCustomRoutines();
+      setCustomRoutines(nextList);
+      if (targetVersionId === id) {
+        setTargetVersionId(DEFAULT_TARGET_VERSION_ID);
+        persistVersionPair(baseVersionId, DEFAULT_TARGET_VERSION_ID);
+      }
+      if (baseVersionId === id) {
+        setBaseVersionId(DEFAULT_BASE_VERSION_ID);
+        persistVersionPair(DEFAULT_BASE_VERSION_ID, targetVersionId === id ? DEFAULT_TARGET_VERSION_ID : targetVersionId);
+      }
+    },
+    [baseVersionId, targetVersionId, persistVersionPair]
+  );
+
+  useEffect(() => {
+    const load = () => {
+      void listCustomRoutines().then((list) => {
+        setCustomRoutines(list);
+        setCustomLoaded(true);
+      });
+    };
+    load();
+    window.addEventListener(CUSTOM_ROUTINES_EVENT, load);
+    return () => window.removeEventListener(CUSTOM_ROUTINES_EVENT, load);
+  }, []);
+
+  const handleSwapVersions = useCallback(() => {
+    const nextBase = targetVersionId;
+    const nextTarget = baseVersionId;
+    setBaseVersionId(nextBase);
+    setTargetVersionId(nextTarget);
+    persistVersionPair(nextBase, nextTarget);
+  }, [baseVersionId, targetVersionId, persistVersionPair]);
+
   // System-wide Routine Version Update handler
   const handleSystemWideVersionUpdate = useCallback((newVer: string) => {
     const formatted = newVer.startsWith('v') ? newVer : `v${newVer}`;
@@ -444,16 +558,18 @@ export default function Home() {
     };
   }, []);
 
-  // Cache helpers for offline and instant retrieval namespaced by routine version
+  // Cache helpers for offline and instant retrieval namespaced by routine version pair
   const getCacheKey = useCallback(
-    (target: ActiveRoutineTarget, ver?: string) => {
+    (target: ActiveRoutineTarget, ver?: string, bVer?: AnyRoutineVersionId, tVer?: AnyRoutineVersionId) => {
       const v = ver || routineVersion;
+      const bv = bVer || baseVersionId;
+      const tv = tVer || targetVersionId;
       if (target.type === 'faculty') {
-        return `${CACHE_PREFIX}_${v}_t_${target.faculty.code.toUpperCase()}`;
+        return `${CACHE_PREFIX}_${v}_${bv}_vs_${tv}_t_${target.faculty.code.toUpperCase()}`;
       }
-      return `${CACHE_PREFIX}_${v}_s_${target.section.id}_sub_${target.subSection}`;
+      return `${CACHE_PREFIX}_${v}_${bv}_vs_${tv}_s_${target.section.id}_sub_${target.subSection}`;
     },
-    [routineVersion]
+    [routineVersion, baseVersionId, targetVersionId]
   );
 
   // Stable string primitive representing what routine needs to be fetched
@@ -528,7 +644,78 @@ export default function Home() {
     let isCancelled = false;
     const currentTarget = activeTargetRef.current;
     const currentVersion = routineVersion;
-    const cacheKey = getCacheKey(currentTarget, currentVersion);
+    const baseIsCustom = isCustomVersionId(baseVersionId);
+    const targetIsCustom = isCustomVersionId(targetVersionId);
+
+    // Handle any combination involving imported custom JSON routines
+    if (baseIsCustom || targetIsCustom) {
+      if (!customLoaded) return;
+      const baseRec = baseIsCustom ? customRoutines.find((r) => r.id === baseVersionId) : undefined;
+      const targetRec = targetIsCustom ? customRoutines.find((r) => r.id === targetVersionId) : undefined;
+
+      const resolveLocal = (rec: CustomRoutineRecord, role: 'previous' | 'new') => {
+        if (currentTarget.type === 'faculty') {
+          return getCustomFacultyClasses(rec.dataset, currentTarget.faculty.code, role).classes;
+        }
+        return getCustomSectionClasses(rec.dataset, currentTarget.section.id, currentTarget.subSection, role);
+      };
+
+      // Both sides custom — fully client-side
+      if (baseIsCustom && targetIsCustom) {
+        setSecondaryLiveSchedule(baseRec ? resolveLocal(baseRec, 'previous') : []);
+        setLiveSchedule(targetRec ? resolveLocal(targetRec, 'new') : []);
+        setIsOfflineCached(false);
+        setFetchError(false);
+        setIsScheduleLoading(false);
+        return;
+      }
+
+      // One custom, one built-in — fetch the built-in side and combine
+      setIsScheduleLoading(true);
+      const builtinId = baseIsCustom ? targetVersionId : baseVersionId;
+      const endpoint =
+        currentTarget.type === 'faculty'
+          ? `/api/schedule?teacher=${encodeURIComponent(currentTarget.faculty.code)}&base=${encodeURIComponent(builtinId)}&target=${encodeURIComponent(builtinId)}`
+          : `/api/schedule?section=${encodeURIComponent(currentTarget.section.id)}&sub=${currentTarget.subSection}&base=${encodeURIComponent(builtinId)}&target=${encodeURIComponent(builtinId)}`;
+
+      fetch(endpoint)
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+        .then((data) => {
+          if (isCancelled) return;
+          if (baseIsCustom) {
+            setSecondaryLiveSchedule(baseRec ? resolveLocal(baseRec, 'previous') : []);
+            setLiveSchedule(Array.isArray(data.classes) ? data.classes : []);
+          } else {
+            setSecondaryLiveSchedule(Array.isArray(data.previousClasses) ? data.previousClasses : []);
+            setLiveSchedule(targetRec ? resolveLocal(targetRec, 'new') : []);
+          }
+          setIsOfflineCached(false);
+          setFetchError(false);
+        })
+        .catch(() => {
+          if (!isCancelled) {
+            if (baseIsCustom) {
+              setSecondaryLiveSchedule(baseRec ? resolveLocal(baseRec, 'previous') : []);
+              setLiveSchedule([]);
+            } else {
+              setSecondaryLiveSchedule([]);
+              setLiveSchedule(targetRec ? resolveLocal(targetRec, 'new') : []);
+            }
+          }
+        })
+        .finally(() => {
+          if (!isCancelled) setIsScheduleLoading(false);
+        });
+
+      return () => {
+        isCancelled = true;
+      };
+    }
+
+    const cacheKey = getCacheKey(currentTarget, currentVersion, baseVersionId, targetVersionId);
     const isManualReload = lastReloadTriggerRef.current !== reloadTrigger;
     lastReloadTriggerRef.current = reloadTrigger;
 
@@ -584,7 +771,7 @@ export default function Home() {
       setIsOfflineCached(false);
     }
 
-    const versionParam = `&v=${encodeURIComponent(currentVersion)}`;
+    const versionParam = `&v=${encodeURIComponent(currentVersion)}&base=${encodeURIComponent(baseVersionId)}&target=${encodeURIComponent(targetVersionId)}`;
     const cacheBuster = isManualReload ? `&t=${Date.now()}` : '';
     const endpoint =
       currentTarget.type === 'faculty'
@@ -668,7 +855,7 @@ export default function Home() {
     return () => {
       isCancelled = true;
     };
-  }, [activeScheduleKey, isInitialized, hasSavedPreference, reloadTrigger, routineVersion, getCacheKey]);
+  }, [activeScheduleKey, isInitialized, hasSavedPreference, reloadTrigger, routineVersion, baseVersionId, targetVersionId, getCacheKey, customRoutines, customLoaded]);
 
   // Current real schedule (New version)
   const currentSchedule = useMemo(() => {
@@ -696,6 +883,23 @@ export default function Home() {
     []
   );
 
+  const customVersionMetas = useMemo(
+    () => customRoutines.map(customRecordToMeta),
+    [customRoutines]
+  );
+  const baseMeta = useMemo(
+    () => getAnyVersionMeta(baseVersionId, customVersionMetas),
+    [baseVersionId, customVersionMetas]
+  );
+  const targetMeta = useMemo(
+    () => getAnyVersionMeta(targetVersionId, customVersionMetas),
+    [targetVersionId, customVersionMetas]
+  );
+  const comparisonHref = useMemo(
+    () => `/comparison?base=${encodeURIComponent(baseVersionId)}&target=${encodeURIComponent(targetVersionId)}`,
+    [baseVersionId, targetVersionId]
+  );
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-[#080d1a] dark:text-slate-100 antialiased pb-24 sm:pb-0 print:pb-0 relative transition-colors duration-150">
       {/* Background Ambience */}
@@ -720,6 +924,7 @@ export default function Home() {
           setIsSectionPickerOpen(true);
         }}
         onOpenRoomFinder={() => handleOpenRoomFinder()}
+        comparisonHref={comparisonHref}
       />
 
       {/* Official Academic Print Header */}
@@ -742,10 +947,10 @@ export default function Home() {
                   Semester: Fall 2026 • Timezone: Asia/Dhaka (UTC+6) • Routine:{' '}
                   <strong className="font-bold">
                     {versionView === 'both'
-                      ? 'Comparison (v5.1 vs Routinly)'
+                      ? `Comparison (${baseMeta.shortLabel} vs ${targetMeta.shortLabel})`
                       : versionView === 'new'
-                      ? 'New Routine (Routinly)'
-                      : 'Previous Routine (Published v5.1)'}
+                      ? `${targetMeta.label}`
+                      : `${baseMeta.label}`}
                   </strong>
                 </div>
               </>
@@ -757,10 +962,10 @@ export default function Home() {
                   Semester: Fall 2026 • Timezone: Asia/Dhaka (UTC+6) • Routine:{' '}
                   <strong className="font-bold">
                     {versionView === 'both'
-                      ? 'Comparison (v5.1 vs Routinly)'
+                      ? `Comparison (${baseMeta.shortLabel} vs ${targetMeta.shortLabel})`
                       : versionView === 'new'
-                      ? 'New Routine (Routinly)'
-                      : 'Previous Routine (Published v5.1)'}
+                      ? `${targetMeta.label}`
+                      : `${baseMeta.label}`}
                   </strong>
                 </div>
               </>
@@ -812,6 +1017,14 @@ export default function Home() {
             viewMode={viewMode}
             versionView={versionView}
             onVersionViewChange={handleVersionViewChange}
+            baseVersionId={baseVersionId}
+            targetVersionId={targetVersionId}
+            customVersions={customVersionMetas}
+            onBaseVersionChange={handleBaseVersionChange}
+            onTargetVersionChange={handleTargetVersionChange}
+            onSwapVersions={handleSwapVersions}
+            onImportCustomJson={handleImportCustomJson}
+            onDeleteCustomVersion={handleDeleteCustomJson}
             activeDay={activeDay}
             onActiveDayChange={setActiveDay}
             routineVersion={routineVersion}
@@ -833,6 +1046,7 @@ export default function Home() {
           setIsSectionPickerOpen(true);
         }}
         onOpenRoomFinder={() => handleOpenRoomFinder()}
+        comparisonHref={comparisonHref}
       />
 
       {/* Unified Search Modal for Sections and Teachers */}
@@ -939,8 +1153,8 @@ export default function Home() {
       <footer className="mt-auto w-full border-t border-slate-200/80 bg-slate-100/50 py-5 text-center text-xs text-slate-500 dark:border-slate-800/80 dark:bg-slate-950/50 dark:text-slate-400 print:hidden">
         <div className="mx-auto max-w-2xl px-4 space-y-2.5">
           <div className="flex items-center justify-center gap-4 text-[11px]">
-            <Link href="/docs" className="hover:text-emerald-600 dark:hover:text-emerald-400 underline transition-colors">
-              Stats &amp; Report
+            <Link href={comparisonHref} className="hover:text-emerald-600 dark:hover:text-emerald-400 underline transition-colors">
+              Comparison
             </Link>
             <button
               type="button"

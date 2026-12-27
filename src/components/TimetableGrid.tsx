@@ -11,7 +11,20 @@ import {
   ZoomIn,
   ZoomOut,
   Info,
+  ArrowLeftRight,
+  Upload,
+  Trash2,
 } from 'lucide-react';
+import {
+  AnyRoutineVersionId,
+  CustomVersionId,
+  DEFAULT_BASE_VERSION_ID,
+  DEFAULT_TARGET_VERSION_ID,
+  ROUTINE_VERSIONS,
+  RoutineVersionMeta,
+  getAnyVersionMeta,
+  isCustomVersionId,
+} from '@/data/version-catalog';
 import {
   DayOfWeek,
   RoutineClass,
@@ -69,6 +82,14 @@ interface TimetableGridProps {
   onOpenSectionInfo?: (sectionId: string) => void;
   versionView?: VersionViewMode;
   onVersionViewChange?: (mode: VersionViewMode) => void;
+  baseVersionId?: AnyRoutineVersionId;
+  targetVersionId?: AnyRoutineVersionId;
+  customVersions?: RoutineVersionMeta[];
+  onBaseVersionChange?: (id: AnyRoutineVersionId) => void;
+  onTargetVersionChange?: (id: AnyRoutineVersionId) => void;
+  onSwapVersions?: () => void;
+  onImportCustomJson?: (file: File) => Promise<void>;
+  onDeleteCustomVersion?: (id: CustomVersionId) => Promise<void>;
 }
 
 export interface AugmentedPositionedEvent extends PositionedEvent {
@@ -124,8 +145,27 @@ export function TimetableGrid({
   onOpenSectionInfo,
   versionView: versionViewProp,
   onVersionViewChange,
+  baseVersionId = DEFAULT_BASE_VERSION_ID,
+  targetVersionId = DEFAULT_TARGET_VERSION_ID,
+  customVersions = [],
+  onBaseVersionChange,
+  onTargetVersionChange,
+  onSwapVersions,
+  onImportCustomJson,
+  onDeleteCustomVersion,
 }: TimetableGridProps) {
   const isFaculty = activeTarget?.type === 'faculty';
+  const baseVersionMeta = useMemo(
+    () => getAnyVersionMeta(baseVersionId, customVersions),
+    [baseVersionId, customVersions]
+  );
+  const targetVersionMeta = useMemo(
+    () => getAnyVersionMeta(targetVersionId, customVersions),
+    [targetVersionId, customVersions]
+  );
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
 
   // Horizontal time zoom (1.0x to 2.2x)
   const [timeZoom, setTimeZoom] = useState(1.0);
@@ -430,8 +470,8 @@ export function TimetableGrid({
                 ? 'Exam'
                 : override.type.toUpperCase()
               : isNew
-              ? 'New (Routinly)'
-              : 'Prev (v5.1)',
+              ? targetVersionMeta.shortLabel
+              : baseVersionMeta.shortLabel,
             isPrimaryTarget: isNew || Boolean(override),
             override,
           };
@@ -468,7 +508,7 @@ export function TimetableGrid({
       dayRows: rows,
       hasAnyOffGridOverrides: rows.some((r) => r.offGridOverrides.length > 0),
     };
-  }, [weekDays, classes, secondaryClasses, activeVersionView, eventOverrides, subSection, section]);
+  }, [weekDays, classes, secondaryClasses, activeVersionView, eventOverrides, subSection, section, baseVersionMeta.shortLabel, targetVersionMeta.shortLabel]);
 
   // Synchronize sticky horizontal Time Header Bar with matrix horizontal scroll
   const handleMatrixScroll = useCallback(() => {
@@ -999,8 +1039,126 @@ export function TimetableGrid({
           </h2>
         )}
 
-        {/* Right: Time Zoom (sm+) & 3-Way Routine Comparison Switcher (Always Right-Aligned, including on phone) */}
-        <div className="flex items-center justify-end gap-2 ml-auto">
+        {/* Right: Version Pair Selector, Time Zoom (sm+) & 3-Way Routine Switcher */}
+        <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 ml-auto">
+          {/* Any-Version Pair Picker & Swap */}
+          {(onBaseVersionChange || onTargetVersionChange) && (
+            <div
+              role="group"
+              aria-label="Compare Routine Versions"
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-0.5 shadow-2xs"
+            >
+              <label className="relative inline-flex items-center gap-1 pl-2 pr-1 py-1 rounded-lg hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 transition-colors cursor-pointer">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Base version</span>
+                <select
+                  value={baseVersionId}
+                  onChange={(e) => onBaseVersionChange?.(e.target.value as AnyRoutineVersionId)}
+                  aria-label="Base routine version"
+                  className="bg-transparent text-[11px] sm:text-xs font-mono font-bold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer pr-0.5 max-w-[96px]"
+                >
+                  {ROUTINE_VERSIONS.map((v) => (
+                    <option key={v.id} value={v.id} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+                      {v.shortLabel}
+                    </option>
+                  ))}
+                  {customVersions.length > 0 && (
+                    <optgroup label="Imported">
+                      {customVersions.map((v) => (
+                        <option key={v.id} value={v.id} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+                          {v.shortLabel}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+              </label>
+
+              <button
+                type="button"
+                onClick={() => onSwapVersions?.()}
+                title={`Swap ${baseVersionMeta.shortLabel} and ${targetVersionMeta.shortLabel}`}
+                aria-label={`Swap ${baseVersionMeta.shortLabel} and ${targetVersionMeta.shortLabel}`}
+                className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+              </button>
+
+              <label className="relative inline-flex items-center gap-1 pl-1.5 pr-1 py-1 rounded-lg hover:bg-blue-50/70 dark:hover:bg-blue-950/30 transition-colors cursor-pointer">
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Target version</span>
+                <select
+                  value={targetVersionId}
+                  onChange={(e) => onTargetVersionChange?.(e.target.value as AnyRoutineVersionId)}
+                  aria-label="Target routine version"
+                  className="bg-transparent text-[11px] sm:text-xs font-mono font-bold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer pr-0.5 max-w-[96px]"
+                >
+                  {ROUTINE_VERSIONS.map((v) => (
+                    <option key={v.id} value={v.id} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+                      {v.shortLabel}
+                    </option>
+                  ))}
+                  {customVersions.length > 0 && (
+                    <optgroup label="Imported">
+                      {customVersions.map((v) => (
+                        <option key={v.id} value={v.id} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+                          {v.shortLabel}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+              </label>
+
+              {onDeleteCustomVersion && isCustomVersionId(targetVersionId) && (
+                <button
+                  type="button"
+                  onClick={() => void onDeleteCustomVersion(targetVersionId)}
+                  title={`Remove imported routine ${targetVersionMeta.shortLabel}`}
+                  aria-label={`Remove imported routine ${targetVersionMeta.shortLabel}`}
+                  className="p-1 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              )}
+
+              {onImportCustomJson && (
+                <>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!f) return;
+                      setImportError(null);
+                      setIsImporting(true);
+                      void onImportCustomJson(f)
+                        .catch((err) => setImportError(err instanceof Error ? err.message : 'Import failed'))
+                        .finally(() => setIsImporting(false));
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={isImporting}
+                    onClick={() => fileInputRef.current?.click()}
+                    title="Import routine JSON from Routinly"
+                    aria-label="Import routine JSON"
+                    className="inline-flex items-center gap-1 rounded-lg border-l border-slate-200 dark:border-slate-800 px-2 py-1 text-[11px] font-mono font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    <Upload className="h-3 w-3" />
+                    <span className="hidden md:inline">{isImporting ? 'Loading...' : 'Import'}</span>
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          {importError && (
+            <span className="text-[10px] font-mono text-rose-600 dark:text-rose-400">{importError}</span>
+          )}
+
           {/* Horizontal Time Zoom Controls */}
           <div className="hidden sm:inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-0.5 shadow-2xs">
             <button
@@ -1037,7 +1195,7 @@ export function TimetableGrid({
             </button>
           </div>
 
-          {/* 3-Way Version Comparison Pill Switcher (Prev v5.1 / Both / New Routinly) */}
+          {/* 3-Way Version Comparison Pill Switcher (Base / Both / Target) */}
           <div
             role="group"
             aria-label="Routine Version Filter"
@@ -1047,7 +1205,7 @@ export function TimetableGrid({
               type="button"
               onClick={() => handleSetVersionView('previous')}
               aria-pressed={activeVersionView === 'previous'}
-              title="Show Official Published Routine (v5.1) — Shortcut: 1 or P"
+              title={`Show ${baseVersionMeta.label} — Shortcut: 1 or P`}
               className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-mono font-bold whitespace-nowrap transition-all cursor-pointer ${
                 activeVersionView === 'previous'
                   ? 'bg-emerald-600 text-white shadow-xs'
@@ -1059,14 +1217,14 @@ export function TimetableGrid({
                   activeVersionView === 'previous' ? 'bg-white' : 'bg-emerald-500'
                 }`}
               />
-              <span>Prev (v5.1)</span>
+              <span>{baseVersionMeta.shortLabel}</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleSetVersionView('both')}
               aria-pressed={activeVersionView === 'both'}
-              title="Compare Both Routines Side by Side — Shortcut: 2 or B"
+              title={`Compare ${baseVersionMeta.shortLabel} vs ${targetVersionMeta.shortLabel} — Shortcut: 2 or B`}
               className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-mono font-bold whitespace-nowrap transition-all cursor-pointer ${
                 activeVersionView === 'both'
                   ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
@@ -1080,7 +1238,7 @@ export function TimetableGrid({
               type="button"
               onClick={() => handleSetVersionView('new')}
               aria-pressed={activeVersionView === 'new'}
-              title="Show Routinly Optimized Routine — Shortcut: 3 or N"
+              title={`Show ${targetVersionMeta.label} — Shortcut: 3 or N`}
               className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-mono font-bold whitespace-nowrap transition-all cursor-pointer ${
                 activeVersionView === 'new'
                   ? 'bg-blue-600 text-white shadow-xs'
@@ -1092,7 +1250,7 @@ export function TimetableGrid({
                   activeVersionView === 'new' ? 'bg-white' : 'bg-blue-500'
                 }`}
               />
-              <span>New (Routinly)</span>
+              <span>{targetVersionMeta.shortLabel}</span>
             </button>
           </div>
         </div>
@@ -1258,8 +1416,8 @@ export function TimetableGrid({
                           style={{ height: `${prevBandHeight}px` }}
                           className="flex items-center justify-center px-1 bg-emerald-50/50 dark:bg-emerald-950/20"
                         >
-                          <span className="text-[8.5px] sm:text-[9.5px] font-mono font-bold uppercase tracking-tight text-emerald-700 dark:text-emerald-400">
-                            v5.1
+                          <span className="text-[8.5px] sm:text-[9.5px] font-mono font-bold uppercase tracking-tight text-emerald-700 dark:text-emerald-400 truncate">
+                            {baseVersionMeta.shortLabel}
                           </span>
                         </div>
                         <div className="border-t border-dashed border-slate-200/90 dark:border-slate-800/90" />
@@ -1267,11 +1425,8 @@ export function TimetableGrid({
                           style={{ height: `${newBandHeight}px` }}
                           className="flex items-center justify-center px-1 bg-blue-50/50 dark:bg-blue-950/20"
                         >
-                          <span className="sm:hidden text-[8.5px] font-mono font-bold uppercase tracking-tight text-blue-700 dark:text-blue-400">
-                            New
-                          </span>
-                          <span className="hidden sm:inline text-[9.5px] font-mono font-bold tracking-tight text-blue-700 dark:text-blue-400">
-                            Routinly
+                          <span className="text-[8.5px] sm:text-[9.5px] font-mono font-bold tracking-tight text-blue-700 dark:text-blue-400 truncate">
+                            {targetVersionMeta.shortLabel}
                           </span>
                         </div>
                       </div>
@@ -1325,7 +1480,7 @@ export function TimetableGrid({
                                 style={{ left: `${dayColPx + 12}px` }}
                                 className="sticky sm:static text-[10.5px] font-mono text-emerald-700/70 dark:text-emerald-400/70"
                               >
-                                v5.1 · Day off
+                                {baseVersionMeta.shortLabel} · Day off
                               </span>
                             </div>
                           ) : (
@@ -1349,7 +1504,7 @@ export function TimetableGrid({
                                 style={{ left: `${dayColPx + 12}px` }}
                                 className="sticky sm:static text-[10.5px] font-mono text-blue-700/70 dark:text-blue-400/70"
                               >
-                                Routinly · Day off
+                                {targetVersionMeta.shortLabel} · Day off
                               </span>
                             </div>
                           ) : (

@@ -1,31 +1,44 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getScheduleWithMeta, getSection, getScheduleForFacultyWithMeta } from '@/lib/schedule';
 import { splitSectionAndSubSection } from '@/data/sections';
-
-function formatShortVersion(v?: string): string {
-  if (!v) return 'v5.1';
-  const match = v.match(/\bv?([0-9]+(?:\.[0-9]+)?)\b/i);
-  return match ? `v${match[1]}` : (v.toLowerCase().startsWith('v') ? v : `v${v}`);
-}
+import {
+  DEFAULT_BASE_VERSION_ID,
+  DEFAULT_TARGET_VERSION_ID,
+  normalizeVersionId,
+} from '@/data/version-catalog';
 
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
 
+  const baseVersionId = normalizeVersionId(
+    url.searchParams.get('base'),
+    DEFAULT_BASE_VERSION_ID
+  );
+  const targetVersionId = normalizeVersionId(
+    url.searchParams.get('target'),
+    DEFAULT_TARGET_VERSION_ID
+  );
+
   // Check if teacher schedule requested
   const teacher = url.searchParams.get('teacher') || url.searchParams.get('t');
   if (teacher) {
-    const { classes, previousClasses, version, previousVersion, faculty } = await getScheduleForFacultyWithMeta(teacher);
-    const formattedVersion = formatShortVersion(version);
+    const result = await getScheduleForFacultyWithMeta(
+      teacher,
+      baseVersionId,
+      targetVersionId
+    );
 
     return NextResponse.json(
       {
         success: true,
         mode: 'faculty',
-        faculty,
-        classes,
-        previousClasses,
-        version: formattedVersion,
-        previousVersion,
+        faculty: result.faculty,
+        classes: result.classes,
+        previousClasses: result.previousClasses,
+        version: result.version,
+        previousVersion: result.previousVersion,
+        baseVersionId: result.baseVersionId,
+        targetVersionId: result.targetVersionId,
       },
       {
         headers: {
@@ -49,18 +62,24 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const { classes, previousClasses, version, previousVersion } = await getScheduleWithMeta(sectionId, subSection);
-  const formattedVersion = formatShortVersion(version);
+  const result = await getScheduleWithMeta(
+    sectionId,
+    subSection,
+    baseVersionId,
+    targetVersionId
+  );
 
   return NextResponse.json(
     {
       success: true,
       mode: 'student',
       section: sectionMeta,
-      classes,
-      previousClasses,
-      version: formattedVersion,
-      previousVersion,
+      classes: result.classes,
+      previousClasses: result.previousClasses,
+      version: result.version,
+      previousVersion: result.previousVersion,
+      baseVersionId: result.baseVersionId,
+      targetVersionId: result.targetVersionId,
     },
     {
       headers: {

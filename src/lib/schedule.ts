@@ -1,11 +1,15 @@
 import { RoutineClass, SectionMeta, FacultyMeta } from '@/types/schedule';
 import { ALL_SECTIONS, getSectionById, normalizeParentSectionId } from '@/data/sections';
-import { fetchLiveScheduleFromUpstream, fetchLiveTeacherScheduleFromUpstream } from './routine-gateway';
 import { getFacultyByCode } from '@/data/faculty';
 import { getCourseName } from '@/lib/courses';
 import { extractSubSectionId } from '@/lib/course-utils';
-import newRoutine from '@/data/new-routine.json';
-import previousRoutine from '@/data/previous-routine.json';
+import {
+  DEFAULT_BASE_VERSION_ID,
+  DEFAULT_TARGET_VERSION_ID,
+  RoutineVersionId,
+  getVersionMeta,
+} from '@/data/version-catalog';
+import { loadRoutineDataset } from '@/lib/routine-versions';
 
 /**
  * Retrieves all registered university sections (170+ sections across Batches 63-73)
@@ -22,27 +26,30 @@ export function getSection(id: string): SectionMeta | undefined {
 }
 
 /**
- * Retrieves schedule entries for a section with subsection filtering for both:
- * 1. New Routine (Fall 2026 Routinly Optimized)
- * 2. Previous Routine (Fall 2026 Published v5.1)
- * 
- * @param sectionId e.g. "68_D"
- * @param subSection '1' | '2' | 'all' | null
+ * Retrieves schedule entries for a section with subsection filtering across
+ * any selected pair of routine versions (Base A vs Target B).
  */
 export async function getScheduleWithMeta(
   sectionId: string,
-  subSection?: '1' | '2' | 'all' | null
+  subSection?: '1' | '2' | 'all' | null,
+  baseVersionId: RoutineVersionId = DEFAULT_BASE_VERSION_ID,
+  targetVersionId: RoutineVersionId = DEFAULT_TARGET_VERSION_ID
 ): Promise<{
   classes: RoutineClass[];
   previousClasses: RoutineClass[];
   version: string;
   previousVersion: string;
+  baseVersionId: RoutineVersionId;
+  targetVersionId: RoutineVersionId;
 }> {
   const normalizedId = normalizeParentSectionId(sectionId);
+  const [baseDataset, targetDataset] = await Promise.all([
+    loadRoutineDataset(baseVersionId),
+    loadRoutineDataset(targetVersionId),
+  ]);
 
-  // 1. New Routine (Routinly Optimized)
-  const rawNew = (newRoutine.sections as Record<string, RoutineClass[]>)[normalizedId] || [];
-  const enrichedNew: RoutineClass[] = rawNew.map((c) => ({
+  const rawTarget = (targetDataset.sections || {})[normalizedId] || [];
+  const enrichedTarget: RoutineClass[] = rawTarget.map((c) => ({
     ...c,
     courseTitle: getCourseName(c.courseCode) || c.courseTitle,
     teacherName: getFacultyByCode(c.teacherCode)?.name || c.teacherCode,
@@ -50,53 +57,31 @@ export async function getScheduleWithMeta(
     versionType: 'new',
   }));
 
-  // 2. Previous Routine (Fall 2026 Published v5.1): Check project live routine API first
-  let enrichedPrev: RoutineClass[] = [];
-  let prevVersion = previousRoutine.version || 'v5.1';
-
-  try {
-    const liveResult = await fetchLiveScheduleFromUpstream(normalizedId);
-    if (liveResult && Array.isArray(liveResult.classes) && liveResult.classes.length > 0) {
-      enrichedPrev = liveResult.classes.map((c) => ({
-        ...c,
-        courseTitle: getCourseName(c.courseCode.split('(')[0].trim()) || c.courseTitle,
-        teacherName: getFacultyByCode(c.teacherCode)?.name || c.teacherCode,
-        subSection: c.subSection || extractSubSectionId(c) || null,
-        versionType: 'previous' as const,
-      }));
-      if (liveResult.version) {
-        prevVersion = liveResult.version;
-      }
-    }
-  } catch (err) {
-    console.warn(`[Routine Gateway] Live section schedule fetch error for ${normalizedId}:`, err);
-  }
-
-  // Fallback to local previous snapshot if live worker returned 0 or failed
-  if (enrichedPrev.length === 0) {
-    const rawPrev = (previousRoutine.sections as Record<string, RoutineClass[]>)[normalizedId] || [];
-    enrichedPrev = rawPrev.map((c) => ({
-      ...c,
-      courseTitle: getCourseName(c.courseCode) || c.courseTitle,
-      teacherName: getFacultyByCode(c.teacherCode)?.name || c.teacherCode,
-      subSection: c.subSection || extractSubSectionId(c) || null,
-      versionType: 'previous' as const,
-    }));
-  }
+  const rawBase = (baseDataset.sections || {})[normalizedId] || [];
+  const enrichedBase: RoutineClass[] = rawBase.map((c) => ({
+    ...c,
+    courseTitle: getCourseName(c.courseCode) || c.courseTitle,
+    teacherName: getFacultyByCode(c.teacherCode)?.name || c.teacherCode,
+    subSection: c.subSection || extractSubSectionId(c) || null,
+    versionType: 'previous',
+  }));
 
   return {
-    classes: filterBySubSection(enrichedNew, subSection),
-    previousClasses: filterBySubSection(enrichedPrev, subSection),
-    version: newRoutine.version || 'Routinly (Optimized)',
-    previousVersion: prevVersion || 'Published (v5.1)',
+    classes: filterBySubSection(enrichedTarget, subSection),
+    previousClasses: filterBySubSection(enrichedBase, subSection),
+    version: getVersionMeta(targetVersionId).shortLabel,
+    previousVersion: getVersionMeta(baseVersionId).shortLabel,
+    baseVersionId,
+    targetVersionId,
   };
 }
 
 export async function getScheduleForSection(
   sectionId: string,
-  subSection?: '1' | '2' | 'all' | null
+  subSection?: '1' | '2' | 'all' | null,
+  targetVersionId: RoutineVersionId = DEFAULT_TARGET_VERSION_ID
 ): Promise<RoutineClass[]> {
-  const res = await getScheduleWithMeta(sectionId, subSection);
+  const res = await getScheduleWithMeta(sectionId, subSection, DEFAULT_BASE_VERSION_ID, targetVersionId);
   return res.classes;
 }
 
@@ -114,12 +99,10 @@ function deduplicateAndSortClasses(classes: RoutineClass[]): RoutineClass[] {
 
   for (const c of classes) {
     const cleanCourse = c.courseCode.split('(')[0].trim();
-    // Key based on day, start time, end time, clean course code, and room
     const key = `${c.dayOfWeek}_${c.startTime}_${c.endTime}_${cleanCourse}_${c.room}`;
 
     if (map.has(key)) {
       const existing = map.get(key)!;
-      // If sections differ, combine section label e.g. "66_A, 66_B"
       if (c.sectionId && !existing.sectionId.includes(c.sectionId)) {
         existing.sectionId = `${existing.sectionId}, ${c.sectionId}`;
       }
@@ -139,17 +122,19 @@ function deduplicateAndSortClasses(classes: RoutineClass[]): RoutineClass[] {
 }
 
 /**
- * Retrieves genuine routine classes for a faculty member directly from the live university system.
- * If the faculty member has no classes scheduled this semester or is no longer teaching,
- * this accurately returns an empty array with 0 classes (no fake mock classes are generated).
+ * Retrieves faculty schedules across any selected pair of routine versions (Base A vs Target B).
  */
 export async function getScheduleForFacultyWithMeta(
-  teacherCode: string
+  teacherCode: string,
+  baseVersionId: RoutineVersionId = DEFAULT_BASE_VERSION_ID,
+  targetVersionId: RoutineVersionId = DEFAULT_TARGET_VERSION_ID
 ): Promise<{
   classes: RoutineClass[];
   previousClasses: RoutineClass[];
   version: string;
   previousVersion: string;
+  baseVersionId: RoutineVersionId;
+  targetVersionId: RoutineVersionId;
   faculty: FacultyMeta;
 }> {
   const cleanCode = teacherCode.trim().toUpperCase();
@@ -164,54 +149,35 @@ export async function getScheduleForFacultyWithMeta(
     ...(faculty.aliases || []).map((a) => a.toUpperCase()),
   ]);
 
-  // 1. New Routine (Routinly Optimized)
-  const newTeacherClasses: RoutineClass[] = [];
-  const newTeachersMap = (newRoutine.teachers || {}) as Record<string, RoutineClass[]>;
+  const [baseDataset, targetDataset] = await Promise.all([
+    loadRoutineDataset(baseVersionId),
+    loadRoutineDataset(targetVersionId),
+  ]);
+
+  const targetTeacherClasses: RoutineClass[] = [];
+  const targetTeachersMap = (targetDataset.teachers || {}) as Record<string, RoutineClass[]>;
   for (const code of allCodes) {
-    if (newTeachersMap[code]) {
-      newTeacherClasses.push(...newTeachersMap[code]);
+    if (targetTeachersMap[code]) {
+      targetTeacherClasses.push(...targetTeachersMap[code]);
     }
   }
 
-  // 2. Previous Routine (Fall 2026 Published v5.1): Check project live routine API first
-  let prevTeacherClasses: RoutineClass[] = [];
-  let prevVersion = previousRoutine.version || 'v5.1';
-
-  try {
-    const liveResult = await fetchLiveTeacherScheduleFromUpstream(cleanCode);
-    if (liveResult !== null && Array.isArray(liveResult.classes) && liveResult.classes.length > 0) {
-      prevTeacherClasses = liveResult.classes.map((c) => ({
-        ...c,
-        courseTitle: getCourseName(c.courseCode.split('(')[0].trim()) || c.courseTitle,
-        teacherName: faculty.name,
-        versionType: 'previous' as const,
-      }));
-      if (liveResult.version) {
-        prevVersion = liveResult.version;
-      }
-    }
-  } catch (err) {
-    console.warn(`[Routine Gateway] Live faculty schedule fetch error for ${cleanCode}:`, err);
-  }
-
-  // Fallback to local previous snapshot if live worker returned 0 or failed
-  if (prevTeacherClasses.length === 0) {
-    const prevTeachersMap = (previousRoutine.teachers || {}) as Record<string, RoutineClass[]>;
-    for (const code of allCodes) {
-      if (prevTeachersMap[code]) {
-        prevTeacherClasses.push(...prevTeachersMap[code]);
-      }
+  const baseTeacherClasses: RoutineClass[] = [];
+  const baseTeachersMap = (baseDataset.teachers || {}) as Record<string, RoutineClass[]>;
+  for (const code of allCodes) {
+    if (baseTeachersMap[code]) {
+      baseTeacherClasses.push(...baseTeachersMap[code]);
     }
   }
 
-  const enrichedNew = newTeacherClasses.map((c) => ({
+  const enrichedTarget = targetTeacherClasses.map((c) => ({
     ...c,
     courseTitle: getCourseName(c.courseCode) || c.courseTitle,
     teacherName: faculty.name,
     versionType: 'new' as const,
   }));
 
-  const enrichedPrev = prevTeacherClasses.map((c) => ({
+  const enrichedBase = baseTeacherClasses.map((c) => ({
     ...c,
     courseTitle: getCourseName(c.courseCode) || c.courseTitle,
     teacherName: faculty.name,
@@ -219,10 +185,12 @@ export async function getScheduleForFacultyWithMeta(
   }));
 
   return {
-    classes: deduplicateAndSortClasses(enrichedNew),
-    previousClasses: deduplicateAndSortClasses(enrichedPrev),
-    version: newRoutine.version || 'Routinly (Optimized)',
-    previousVersion: prevVersion || 'Published (v5.1)',
+    classes: deduplicateAndSortClasses(enrichedTarget),
+    previousClasses: deduplicateAndSortClasses(enrichedBase),
+    version: getVersionMeta(targetVersionId).shortLabel,
+    previousVersion: getVersionMeta(baseVersionId).shortLabel,
+    baseVersionId,
+    targetVersionId,
     faculty,
   };
 }

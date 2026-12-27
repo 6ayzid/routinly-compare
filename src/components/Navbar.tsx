@@ -4,7 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   CalendarDays,
-  BookOpen,
+  GitCompareArrows,
   DoorOpen,
   Search,
   WifiOff,
@@ -25,6 +25,7 @@ interface NavbarProps {
   onOpenComparePicker?: () => void;
   onRemoveCompare?: () => void;
   onOpenRoomFinder?: () => void;
+  comparisonHref?: string;
 }
 
 export function Navbar({
@@ -36,6 +37,7 @@ export function Navbar({
   onRetryOffline,
   onOpenSectionPicker,
   onOpenRoomFinder,
+  comparisonHref = '/comparison',
 }: NavbarProps) {
   const isFaculty = activeTarget?.type === 'faculty';
   const faculty = isFaculty ? activeTarget.faculty : null;
@@ -176,13 +178,13 @@ export function Navbar({
           )}
 
           <Link
-            href="/docs"
+            href={comparisonHref}
             prefetch={true}
             className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white rounded-xl px-2.5 sm:px-3 py-1.5 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 transition-colors min-h-[36px] border border-slate-200 dark:border-slate-700 shadow-2xs"
-            aria-label="View Routinly Optimization Report and Benchmarks"
+            aria-label="Open Benchmark Comparison"
           >
-            <BookOpen className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-            <span className="font-medium">Stats &amp; Report</span>
+            <GitCompareArrows className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span className="font-medium">Comparison</span>
           </Link>
 
           <ThemeToggle />
