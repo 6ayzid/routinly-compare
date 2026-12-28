@@ -55,6 +55,7 @@ import {
   saveCustomRoutine,
 } from '@/lib/custom-routine';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { MetricInfoPopover } from '@/components/MetricInfoPopover';
 
 type OutcomeFilter = 'all' | 'better' | 'worse' | 'tie';
 type ViewMode = 'pair' | 'matrix';
@@ -176,6 +177,47 @@ function Sparkline({
   );
 }
 
+function MetricLabelWithInfo({
+  label,
+  explanation,
+  detail,
+  direction,
+  category,
+  tradeoffNote,
+  textClassName,
+}: {
+  label: string;
+  explanation: string;
+  detail?: string;
+  direction?: 'lower' | 'higher' | 'neutral';
+  category?: string;
+  tradeoffNote?: string;
+  textClassName: string;
+}) {
+  const lastSpace = label.lastIndexOf(' ');
+  const prefix = lastSpace >= 0 ? label.slice(0, lastSpace + 1) : '';
+  const lastWord = lastSpace >= 0 ? label.slice(lastSpace + 1) : label;
+
+  return (
+    <span className={textClassName}>
+      {prefix}
+      <span className="whitespace-nowrap">
+        {lastWord}
+        <span className="inline-flex align-middle ml-1 -mt-0.5">
+          <MetricInfoPopover
+            title={label}
+            explanation={explanation}
+            detail={detail}
+            direction={direction}
+            category={category}
+            tradeoffNote={tradeoffNote}
+          />
+        </span>
+      </span>
+    </span>
+  );
+}
+
 function SpotlightCard({
   row,
   baseLabel,
@@ -193,14 +235,19 @@ function SpotlightCard({
       : 'text-slate-500 dark:text-slate-400';
 
   return (
-    <div
-      title={row.metric.shortHint}
-      className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-slate-700 sm:p-4"
-    >
+    <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3.5 transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-slate-700 sm:p-4">
       <div className="flex items-start justify-between gap-1.5">
         <span className="font-mono text-[10px] leading-snug uppercase tracking-wider text-slate-500 dark:text-slate-400 sm:text-[11px] line-clamp-2">
           {row.metric.label}
         </span>
+        <MetricInfoPopover
+          title={row.metric.label}
+          explanation={row.metric.shortHint}
+          detail={row.metric.detail}
+          direction={row.metric.direction}
+          category={BENCHMARK_CATEGORY_LABELS[row.metric.category]}
+          tradeoffNote={row.metric.tradeoffNote}
+        />
       </div>
 
       <div className={`mt-1.5 font-mono text-2xl font-bold tracking-tight tabular-nums sm:mt-2 sm:text-3xl ${deltaColor}`}>
@@ -808,20 +855,25 @@ export function ComparisonBenchmark() {
                     return (
                       <tr
                         key={row.metric.key}
-                        title={row.metric.shortHint}
                         className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-900"
                       >
                         <td className="px-3 py-2.5 sm:px-5 sm:py-3">
                           <div className="flex min-w-0 items-center gap-1.5">
-                            <span className="text-[12px] font-semibold leading-snug text-slate-900 dark:text-white sm:text-sm">
-                              {row.metric.label}
-                            </span>
+                            <MetricLabelWithInfo
+                              label={row.metric.label}
+                              explanation={row.metric.shortHint}
+                              detail={row.metric.detail}
+                              direction={row.metric.direction}
+                              category={BENCHMARK_CATEGORY_LABELS[row.metric.category]}
+                              tradeoffNote={row.metric.tradeoffNote}
+                              textClassName="text-[12px] font-semibold leading-snug text-slate-900 dark:text-white sm:text-sm"
+                            />
                             {row.metric.direction === 'lower' ? (
                               <ArrowDown className="hidden h-3 w-3 shrink-0 text-slate-400 sm:inline" aria-label="lower is better" />
                             ) : row.metric.direction === 'higher' ? (
                               <ArrowUp className="hidden h-3 w-3 shrink-0 text-slate-400 sm:inline" aria-label="higher is better" />
                             ) : null}
-                            <span className="hidden rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-slate-500 dark:bg-slate-800 dark:text-slate-400 lg:inline">
+                            <span className="hidden shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-slate-500 dark:bg-slate-800 dark:text-slate-400 lg:inline">
                               {BENCHMARK_CATEGORY_LABELS[row.metric.category]}
                             </span>
                           </div>
@@ -911,11 +963,20 @@ export function ComparisonBenchmark() {
                     return (
                       <tr
                         key={metric.key}
-                        title={metric.shortHint}
                         className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-900"
                       >
                         <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-4 py-2.5 text-left font-sans font-semibold text-slate-900 dark:bg-[#0b1222] dark:text-slate-100">
-                          {metric.label}
+                          <div className="inline-flex items-center gap-1.5">
+                            <span>{metric.label}</span>
+                            <MetricInfoPopover
+                              title={metric.label}
+                              explanation={metric.shortHint}
+                              detail={metric.detail}
+                              direction={metric.direction}
+                              category={BENCHMARK_CATEGORY_LABELS[metric.category]}
+                              tradeoffNote={metric.tradeoffNote}
+                            />
+                          </div>
                         </td>
                         {allMatrixIds.map((vid) => {
                           const val = getBenchmarkValue(vid, metric.key, customBenchVersions);
