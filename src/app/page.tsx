@@ -43,6 +43,7 @@ import {
   CustomRoutineRecord,
   customRecordToMeta,
   deleteCustomRoutine,
+  fetchCustomRoutineFromUrl,
   getCustomFacultyClasses,
   getCustomSectionClasses,
   listCustomRoutines,
@@ -478,7 +479,32 @@ export default function Home() {
     };
     load();
     window.addEventListener(CUSTOM_ROUTINES_EVENT, load);
+
+    const params = new URLSearchParams(window.location.search);
+    const importUrl = params.get('importUrl');
+    if (importUrl && /^https?:\/\//i.test(importUrl)) {
+      void fetchCustomRoutineFromUrl(importUrl)
+        .then(async (rec) => {
+          await saveCustomRoutine(rec);
+          const nextList = await listCustomRoutines();
+          setCustomRoutines(nextList);
+          setCustomLoaded(true);
+          setTargetVersionId(rec.id);
+          persistVersionPair(baseVersionId, rec.id);
+          setReloadTrigger((p) => p + 1);
+        })
+        .catch((err) => {
+          console.error('[importUrl] Failed to load live routine:', err);
+        })
+        .finally(() => {
+          const cleaned = new URL(window.location.href);
+          cleaned.searchParams.delete('importUrl');
+          window.history.replaceState({}, '', cleaned.toString());
+        });
+    }
+
     return () => window.removeEventListener(CUSTOM_ROUTINES_EVENT, load);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSwapVersions = useCallback(() => {

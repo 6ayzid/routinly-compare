@@ -11,6 +11,7 @@ import {
   ArrowUp,
   Equal,
   LayoutGrid,
+  RefreshCw,
   Sparkles,
   Table2,
   Trash2,
@@ -45,8 +46,10 @@ import {
 import {
   CUSTOM_ROUTINES_EVENT,
   CustomRoutineRecord,
+  ROUTINLY_LIVE_COMPARE_URL,
   customRecordToMeta,
   deleteCustomRoutine,
+  fetchCustomRoutineFromUrl,
   listCustomRoutines,
   parseCustomRoutineFile,
   saveCustomRoutine,
@@ -68,11 +71,11 @@ const SORT_OPTIONS: Array<{
 ];
 
 const QUICK_PAIRS: Array<{ base: AnyRoutineVersionId; target: AnyRoutineVersionId; label: string }> = [
-  { base: 'official-v5.1', target: 'v2.0', label: 'V5.1 → v2.0' },
-  { base: 'v1.9', target: 'v2.0', label: 'v1.9 → v2.0' },
-  { base: 'v1.8', target: 'v2.0', label: 'v1.8 → v2.0' },
-  { base: 'v1.7', target: 'v2.0', label: 'v1.7 → v2.0' },
-  { base: 'v1.5', target: 'v2.0', label: 'v1.5 → v2.0' },
+  { base: 'official-v5.1', target: 'v2.1', label: 'V5.1 → v2.1' },
+  { base: 'v2.0', target: 'v2.1', label: 'v2.0 → v2.1' },
+  { base: 'v1.9', target: 'v2.1', label: 'v1.9 → v2.1' },
+  { base: 'v1.8', target: 'v2.1', label: 'v1.8 → v2.1' },
+  { base: 'v1.5', target: 'v2.1', label: 'v1.5 → v2.1' },
 ];
 
 const CATEGORY_KEYS: Array<'all' | BenchmarkCategory> = [
@@ -267,6 +270,36 @@ export function ComparisonBenchmark() {
     }
   }, []);
 
+  const handleImportFromUrl = useCallback(async (url: string) => {
+    setImportError(null);
+    setImporting(true);
+    try {
+      const rec = await fetchCustomRoutineFromUrl(url);
+      await saveCustomRoutine(rec);
+      const next = await listCustomRoutines();
+      setCustomRoutines(next);
+      setTargetId(rec.id);
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Live pull failed');
+    } finally {
+      setImporting(false);
+    }
+  }, []);
+
+  const importedUrlRef = React.useRef<string | null>(null);
+  useEffect(() => {
+    const rawUrl = searchParams.get('importUrl');
+    if (!rawUrl || importedUrlRef.current === rawUrl) return;
+    importedUrlRef.current = rawUrl;
+    void handleImportFromUrl(rawUrl).finally(() => {
+      if (typeof window !== 'undefined') {
+        const cleaned = new URL(window.location.href);
+        cleaned.searchParams.delete('importUrl');
+        window.history.replaceState({}, '', cleaned.toString());
+      }
+    });
+  }, [searchParams, handleImportFromUrl]);
+
   const handleDeleteCustom = useCallback(async () => {
     if (!isCustomVersionId(targetId)) return;
     await deleteCustomRoutine(targetId);
@@ -455,6 +488,17 @@ export function ComparisonBenchmark() {
                 if (f) void handleImportFile(f);
               }}
             />
+            <button
+              type="button"
+              disabled={importing}
+              onClick={() => void handleImportFromUrl(ROUTINLY_LIVE_COMPARE_URL)}
+              aria-label="Pull latest live routine from Routinly"
+              title="Pull latest generated routine from routinly.cloud.run"
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 font-mono text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60 sm:h-auto sm:w-auto sm:gap-1 sm:px-2.5 sm:py-1.5"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${importing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Live</span>
+            </button>
             <button
               type="button"
               disabled={importing}

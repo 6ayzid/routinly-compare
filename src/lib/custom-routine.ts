@@ -194,41 +194,52 @@ function slugify(raw: string): string {
   );
 }
 
-export async function parseCustomRoutineFile(file: File): Promise<CustomRoutineRecord> {
-  const text = await file.text();
-  const parsed = JSON.parse(text) as Record<string, unknown> | RawSolverEvent[];
-  const baseName = file.name.replace(/\.json$/i, '');
+export const ROUTINLY_LIVE_COMPARE_URL =
+  'https://routinly.cloud.run/api/committee/compare-json';
+
+export function parseCustomRoutineJson(
+  parsed: unknown,
+  opts?: {
+    fileName?: string;
+    fallbackLabel?: string;
+    fixedId?: CustomVersionId;
+    shortLabelOverride?: string;
+  }
+): CustomRoutineRecord {
+  const fileName = opts?.fileName || 'custom-routine.json';
+  const baseName = fileName.replace(/\.json$/i, '');
 
   let dataset: CustomRoutineDataset;
   let embeddedAudit: Record<string, unknown> | null = null;
-  let rawLabel = baseName;
+  let rawLabel = opts?.fallbackLabel || baseName;
 
   if (Array.isArray(parsed)) {
-    dataset = convertRawEventsToDataset(parsed, baseName);
+    dataset = convertRawEventsToDataset(parsed as RawSolverEvent[], rawLabel);
   } else if (parsed && typeof parsed === 'object') {
-    if (typeof parsed.version === 'string' && parsed.version.trim()) {
-      rawLabel = parsed.version.trim();
+    const obj = parsed as Record<string, unknown>;
+    if (typeof obj.version === 'string' && obj.version.trim()) {
+      rawLabel = obj.version.trim();
     }
-    if (parsed.audit_metrics && typeof parsed.audit_metrics === 'object') {
-      embeddedAudit = parsed.audit_metrics as Record<string, unknown>;
+    if (obj.audit_metrics && typeof obj.audit_metrics === 'object') {
+      embeddedAudit = obj.audit_metrics as Record<string, unknown>;
     }
     if (
-      parsed.sections &&
-      typeof parsed.sections === 'object' &&
-      parsed.teachers &&
-      typeof parsed.teachers === 'object'
+      obj.sections &&
+      typeof obj.sections === 'object' &&
+      obj.teachers &&
+      typeof obj.teachers === 'object'
     ) {
       dataset = {
         version: rawLabel,
-        totalClasses: Number(parsed.totalClasses || 0),
-        totalSections: Object.keys(parsed.sections as Record<string, unknown>).length,
-        totalTeachers: Object.keys(parsed.teachers as Record<string, unknown>).length,
-        sections: parsed.sections as Record<string, RoutineClass[]>,
-        teachers: parsed.teachers as Record<string, RoutineClass[]>,
+        totalClasses: Number(obj.totalClasses || 0),
+        totalSections: Object.keys(obj.sections as Record<string, unknown>).length,
+        totalTeachers: Object.keys(obj.teachers as Record<string, unknown>).length,
+        sections: obj.sections as Record<string, RoutineClass[]>,
+        teachers: obj.teachers as Record<string, RoutineClass[]>,
       };
-    } else if (Array.isArray(parsed.schedule_events)) {
+    } else if (Array.isArray(obj.schedule_events)) {
       dataset = convertRawEventsToDataset(
-        parsed.schedule_events as RawSolverEvent[],
+        obj.schedule_events as RawSolverEvent[],
         rawLabel
       );
     } else {
@@ -244,19 +255,44 @@ export async function parseCustomRoutineFile(file: File): Promise<CustomRoutineR
     .replace(/^Routinly\s+/i, '')
     .replace(/\s*\(Committee Studio\)\s*/i, '')
     .trim();
-  const shortLabel = (shortClean || 'Custom').slice(0, 10);
-  const slug = `${slugify(baseName)}-${Date.now().toString(36).slice(-4)}`;
+  const shortLabel = (opts?.shortLabelOverride || shortClean || 'Custom').slice(0, 10);
+  const id: CustomVersionId =
+    opts?.fixedId || `custom:${slugify(baseName)}-${Date.now().toString(36).slice(-4)}`;
   const benchmarks = computeClientBenchmarks(dataset, embeddedAudit);
 
   return {
-    id: `custom:${slug}`,
+    id,
     label: rawLabel.length > 32 ? `${rawLabel.slice(0, 30)}…` : rawLabel,
     shortLabel,
-    fileName: file.name,
+    fileName,
     importedAt: new Date().toISOString(),
     dataset,
     benchmarks,
   };
+}
+
+export async function parseCustomRoutineFile(file: File): Promise<CustomRoutineRecord> {
+  const text = await file.text();
+  const parsed = JSON.parse(text) as unknown;
+  return parseCustomRoutineJson(parsed, { fileName: file.name });
+}
+
+export async function fetchCustomRoutineFromUrl(url: string): Promise<CustomRoutineRecord> {
+  const trimmed = (url || '').trim();
+  if (!/^https?:\/\//i.test(trimmed)) {
+    throw new Error('Import URL must start with http:// or https://');
+  }
+  const res = await fetch(trimmed, { cache: 'no-store' });
+  if (!res.ok) {
+    throw new Error(`Could not fetch routine JSON (HTTP ${res.status})`);
+  }
+  const parsed = (await res.json()) as unknown;
+  return parseCustomRoutineJson(parsed, {
+    fileName: 'routinly-live.json',
+    fallbackLabel: 'Routinly Live',
+    fixedId: 'custom:routinly-live',
+    shortLabelOverride: 'Live Run',
+  });
 }
 
 const DAY_ORDER: Record<string, number> = {
