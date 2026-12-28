@@ -5,7 +5,7 @@ import { ComparisonBenchmark } from '@/components/ComparisonBenchmark';
 export const metadata: Metadata = {
   title: 'Benchmark Comparison | Routinly Fall 2026',
   description:
-    'Side-by-side comparison across Official V5.1 and Routinly v1.5–v2.1 schedules for Fall 2026 CSE.',
+    'Side-by-side comparison across Official V5.1 and Routinly v1.5–v2.2 schedules for Fall 2026 CSE.',
 };
 
 export default function ComparisonPage() {

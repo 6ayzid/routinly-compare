@@ -72,11 +72,11 @@ const SORT_OPTIONS: Array<{
 ];
 
 const QUICK_PAIRS: Array<{ base: AnyRoutineVersionId; target: AnyRoutineVersionId; label: string }> = [
-  { base: 'official-v5.1', target: 'v2.1', label: 'V5.1 → v2.1' },
-  { base: 'v2.0', target: 'v2.1', label: 'v2.0 → v2.1' },
-  { base: 'v1.9', target: 'v2.1', label: 'v1.9 → v2.1' },
-  { base: 'v1.8', target: 'v2.1', label: 'v1.8 → v2.1' },
-  { base: 'v1.5', target: 'v2.1', label: 'v1.5 → v2.1' },
+  { base: 'official-v5.1', target: 'v2.2', label: 'V5.1 → v2.2' },
+  { base: 'v2.1', target: 'v2.2', label: 'v2.1 → v2.2' },
+  { base: 'v2.0', target: 'v2.2', label: 'v2.0 → v2.2' },
+  { base: 'v1.9', target: 'v2.2', label: 'v1.9 → v2.2' },
+  { base: 'v1.5', target: 'v2.2', label: 'v1.5 → v2.2' },
 ];
 
 const CATEGORY_KEYS: Array<'all' | BenchmarkCategory> = [

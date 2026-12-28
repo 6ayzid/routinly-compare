@@ -22,8 +22,11 @@ export async function loadRoutineDataset(id: RoutineVersionId): Promise<RoutineD
     case 'official-v5.1':
       mod = await import('@/data/previous-routine.json');
       break;
-    case 'v2.1':
+    case 'v2.2':
       mod = await import('@/data/new-routine.json');
+      break;
+    case 'v2.1':
+      mod = await import('@/data/versions/v2.1.json');
       break;
     case 'v2.0':
       mod = await import('@/data/versions/v2.0.json');
